@@ -15,6 +15,10 @@ public sealed class MetricsService
     public StrataServeMetrics? StrataLatest { get; private set; }
     public double? StableGenTok { get; private set; }
     public double? StablePromptTok { get; private set; }
+    public int? StrataMaxContext { get; private set; }
+
+    /// <summary>上下文占用估算：末次 serve 的 (prompt+generated)/max-context。无实时 telemetry，尽力口径。</summary>
+    public double? StrataContextPct => StrataLogParser.ContextPct(StrataLatest, StrataMaxContext);
     public double? OllamaTok { get; set; }
     public double? OllamaPromptTok { get; set; }
 
@@ -43,6 +47,7 @@ public sealed class MetricsService
                     if (m.GenStable) StableGenTok = m.GenTokPerSec;
                     if (m.PromptStable) StablePromptTok = m.PromptTokPerSec;
                 }
+                if (StrataLogParser.TryParseContextCells(line) is { } cells) StrataMaxContext = cells;
             }
             _offset = fs.Position;
         }

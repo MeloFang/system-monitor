@@ -6,6 +6,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -13,7 +14,7 @@
         <StackPanel Grid.Row="0" Margin="0,6,0,20">
             <TextBlock Style="{StaticResource H2}">模型<Run Foreground="{StaticResource Rog}">引擎</Run></TextBlock>
             <TextBlock x:Name="HeadSub" Style="{StaticResource Sub}">当前在跑 · —</TextBlock>
-            <WrapPanel Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                 <Button x:Name="SegOllama" Style="{StaticResource SegBtn}" Click="SegOllama_Click" Margin="0,0,8,0">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="SegOllamaDot" Width="8" Height="8" Fill="{StaticResource Faint}" Margin="0,0,8,0"/>
@@ -28,21 +29,32 @@
                 </Button>
                 <Button x:Name="SwitchBtn" Style="{StaticResource Btn}" Content="切换引擎 ⇄" Click="SwitchBtn_Click" Margin="0,0,8,0"/>
                 <Button x:Name="StopBtn" Style="{StaticResource BtnDanger}" Content="停止引擎" Click="StopBtn_Click"/>
-            </WrapPanel>
+            </StackPanel>
         </StackPanel>
 
+        <!-- 启动/加载进度条：琥珀呼吸点 + 实时进度文案（busy 才显示） -->
+        <Border x:Name="BusyBar" Grid.Row="1" Visibility="Collapsed" CornerRadius="12" Padding="14,10" Margin="0,0,0,14"
+                Background="#241a08" BorderBrush="{StaticResource Warn}" BorderThickness="1">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="BusyDot" Width="9" Height="9" Fill="{StaticResource Warn}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock x:Name="BusyLabel" Text="正在启动…" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Warn}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
         <!-- 当前引擎摘要条（原型 .eng-sum：左 4px ollama→strata 渐变） -->
-        <Border Grid.Row="1" Style="{StaticResource Card}" CornerRadius="16" Padding="20,16" Margin="0,0,0,18">
+        <Border Grid.Row="2" Style="{StaticResource Card}" CornerRadius="16" Padding="20,16" Margin="0,0,0,18">
             <Grid>
                 <Border Width="4" HorizontalAlignment="Left" Margin="-20,-16,0,-16" Background="{StaticResource SumAccent}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition/><ColumnDefinition/>
+                        <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=star star}"/>
+                        <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=star auto}"/>
+                        <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=zero star}"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,14">
+                    <StackPanel Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,14">
                         <Ellipse x:Name="EsDot" Width="14" Height="14" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="EsName" Text="Ollama" FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource Ollama}"/>
@@ -58,7 +70,7 @@
                         <TextBlock Text="生成速度" Style="{StaticResource KLabel}" Margin="0,0,0,4"/>
                         <TextBlock x:Name="EsTok" Text="--" FontFamily="Consolas" FontSize="17" FontWeight="Bold"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="0,14,0,0">
+                    <StackPanel Style="{StaticResource SumEndWide}">
                         <TextBlock Text="端点" Style="{StaticResource KLabel}" Margin="0,0,0,4"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -75,7 +87,7 @@
         </Border>
 
         <!-- 竖排单列（与预览一致）：模型面板 → 指标 → 曲线 → 调用助手 -->
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
           <StackPanel HorizontalAlignment="Stretch">
             <Border Style="{StaticResource Card}" CornerRadius="16" Padding="20" Margin="0,0,0,18">
                 <Grid>
@@ -88,6 +100,7 @@
                             <TextBlock Text="模型管理 · Ollama" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
                         <TextBlock Text="点选即加载 · 新增模型仍走手动 ollama pull" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,12"/>
+                        <Button x:Name="OllamaQuickBtn" Style="{StaticResource BtnOllama}" Content="一键启动 · serve + 加载模型" Click="OllamaQuickBtn_Click" Margin="0,0,0,12"/>
                         <ListBox x:Name="ModelList" Style="{StaticResource DarkList}" MaxHeight="420"
                                  SelectionChanged="ModelList_SelectionChanged">
                             <ListBox.ItemTemplate>
@@ -116,7 +129,7 @@
                         </StackPanel>
                         <TextBlock Text="E:\Strata-Models 落地模型 · 选 family + quant" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,12"/>
                         <TextBlock Text="FAMILY" Style="{StaticResource KLabel}" Margin="0,0,0,6"/>
-                        <ListBox x:Name="FamList" Style="{StaticResource DarkList}" MaxHeight="120"
+                        <ListBox x:Name="FamList" Style="{StaticResource DarkListStrata}" MaxHeight="120"
                                  SelectionChanged="FamList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -125,7 +138,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <TextBlock Text="QUANT" Style="{StaticResource KLabel}" Margin="0,10,0,6"/>
-                        <ListBox x:Name="QuantList" Style="{StaticResource DarkList}" MaxHeight="140">
+                        <ListBox x:Name="QuantList" Style="{StaticResource DarkListStrata}" MaxHeight="140">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="13"/>
@@ -139,39 +152,35 @@
             </Border>
 
                 <StackPanel>
-                    <!-- 指标四格（原型 .metric：bg0 底 + 系列色 23px 值） -->
-                    <Grid Margin="0,0,0,16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/><ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Border Grid.Column="0" Grid.Row="0" Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,6,12">
+                    <!-- 指标四格（原型 .metric：bg0 底 + 系列色 23px 值；宽屏单排四格） -->
+                    <UniformGrid Margin="-6,0,-6,4"
+                                 Rows="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideInt}, ConverterParameter=2|1}"
+                                 Columns="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideInt}, ConverterParameter=2|4}">
+                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="6,0,6,12">
                             <StackPanel>
                                 <TextBlock Text="生成速度" Style="{StaticResource KLabel}"/>
                                 <TextBlock x:Name="MTok" Text="--" FontFamily="Consolas" FontSize="23" FontWeight="Bold" Foreground="{StaticResource Ollama}" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Grid.Row="0" Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="6,0,0,12">
+                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="6,0,6,12">
                             <StackPanel>
                                 <TextBlock Text="输入速度" Style="{StaticResource KLabel}"/>
                                 <TextBlock x:Name="MPrompt" Text="--" FontFamily="Consolas" FontSize="23" FontWeight="Bold" Foreground="{StaticResource Ollama}" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="0" Grid.Row="1" Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,6,0">
+                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="6,0,6,12">
                             <StackPanel>
                                 <TextBlock Text="缓存命中" Style="{StaticResource KLabel}"/>
                                 <TextBlock x:Name="MCache" Text="--" FontFamily="Consolas" FontSize="23" FontWeight="Bold" Foreground="{StaticResource Ollama}" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Grid.Row="1" Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="6,0,0,0">
+                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="6,0,6,12">
                             <StackPanel>
                                 <TextBlock Text="上下文占用" Style="{StaticResource KLabel}"/>
                                 <TextBlock x:Name="MCtx" Text="--" FontFamily="Consolas" FontSize="23" FontWeight="Bold" Foreground="{StaticResource Ollama}" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
-                    </Grid>
+                    </UniformGrid>
 
                     <!-- tok/s 大曲线（原型 .bigspark：bg0 底 13 圆角） -->
                     <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="13" Padding="16" Margin="0,0,0,16">

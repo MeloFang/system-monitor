@@ -41,6 +41,8 @@ public sealed class EngineControlService : IDisposable
     public EngineState State { get; private set; }
     public bool IsBusy { get; private set; }
     public string? BusyText { get; private set; }
+    /// <summary>当前正在起停/加载的引擎，供 UI 做「启动中」琥珀色反馈。</summary>
+    public EngineKind? BusyKind { get; private set; }
     public string? LastError { get; private set; }
     public string? LastWarning { get; private set; }
     public event Action? Changed;
@@ -165,6 +167,7 @@ public sealed class EngineControlService : IDisposable
     {
         if (IsBusy) return false;
         IsBusy = true; LastError = null; LastWarning = null;
+        BusyKind = kind;
         BusyText = $"正在启动 {EngineInfo.DisplayName(kind)}…"; Changed?.Invoke();
         try
         {
@@ -196,7 +199,9 @@ public sealed class EngineControlService : IDisposable
             r.Child = child; r.Since = DateTime.Now;
             r.Model = model ?? (kind == EngineKind.Ollama ? State.OllamaModel : $"{State.StrataFamily} {State.StrataQuant}");
 
-            BusyText = $"等待 {EngineInfo.DisplayName(kind)} 就绪（Strata 首次加载可能数分钟）…"; Changed?.Invoke();
+            BusyText = kind == EngineKind.Strata
+                ? $"等待 {EngineInfo.DisplayName(kind)} 就绪（首次加载可能数分钟）…"
+                : $"等待 {EngineInfo.DisplayName(kind)} 就绪…"; Changed?.Invoke();
             if (!await WaitReadyAsync(kind, kind == EngineKind.Ollama ? 30 : 240))
             {
                 LastError = $"{EngineInfo.DisplayName(kind)} 启动超时，详见日志目录";
@@ -216,14 +221,14 @@ public sealed class EngineControlService : IDisposable
         }
         finally
         {
-            IsBusy = false; BusyText = null; Changed?.Invoke();
+            IsBusy = false; BusyText = null; BusyKind = null; Changed?.Invoke();
         }
     }
 
     public async Task StopAsync(EngineKind kind)
     {
         if (IsBusy) return;
-        IsBusy = true; BusyText = $"正在停止 {EngineInfo.DisplayName(kind)}…"; Changed?.Invoke();
+        IsBusy = true; BusyKind = kind; BusyText = $"正在停止 {EngineInfo.DisplayName(kind)}…"; Changed?.Invoke();
         try
         {
             await StopCoreAsync(kind);
@@ -231,7 +236,7 @@ public sealed class EngineControlService : IDisposable
             State.Save(_statePath);
         }
         catch (Exception ex) { LastError = ex.Message; AppLog.Error($"停止 {kind} 失败", ex); }
-        finally { IsBusy = false; BusyText = null; Changed?.Invoke(); }
+        finally { IsBusy = false; BusyText = null; BusyKind = null; Changed?.Invoke(); }
     }
 
     private async Task StopCoreAsync(EngineKind kind)
@@ -332,7 +337,7 @@ public sealed class EngineControlService : IDisposable
     public async Task<bool> LoadOllamaModelAsync(string name)
     {
         if (!_rt[EngineKind.Ollama].Running && !await StartAsync(EngineKind.Ollama, name)) return false;
-        IsBusy = true; BusyText = $"加载模型 {name}…"; Changed?.Invoke();
+        IsBusy = true; BusyKind = EngineKind.Ollama; BusyText = $"加载模型 {name}…"; Changed?.Invoke();
         try
         {
             using var longHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromMinutes(3) };
@@ -347,7 +352,7 @@ public sealed class EngineControlService : IDisposable
             return true;
         }
         catch (Exception ex) { LastError = ex.Message; AppLog.Error($"加载 {name} 失败", ex); return false; }
-        finally { IsBusy = false; BusyText = null; Changed?.Invoke(); }
+        finally { IsBusy = false; BusyText = null; BusyKind = null; Changed?.Invoke(); }
     }
 
     public (double? Tok, double? PromptTok)? LastOllamaDone { get; private set; }
@@ -357,9 +362,9 @@ public sealed class EngineControlService : IDisposable
         State.StrataFamily = family; State.StrataQuant = quant; State.Save(_statePath);
         if (_rt[EngineKind.Strata].Running)
         {
-            IsBusy = true; BusyText = "重启 Strata 以加载所选模型…"; Changed?.Invoke();
+            IsBusy = true; BusyKind = EngineKind.Strata; BusyText = "重启 Strata 以加载所选模型…"; Changed?.Invoke();
             try { await StopCoreAsync(EngineKind.Strata); await WaitVramReleasedAsync(); }
-            finally { IsBusy = false; Changed?.Invoke(); }
+            finally { IsBusy = false; BusyKind = null; Changed?.Invoke(); }
         }
         return await StartAsync(EngineKind.Strata, $"{family} {quant}");
     }

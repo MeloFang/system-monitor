@@ -13,7 +13,9 @@ public partial class App : System.Windows.Application
     // 用 Local\ 前缀：只需当前用户会话可见，不需要 SeCreateGlobalPrivilege 特权。
     // （旧的 Global\ 前缀在非特权上下文创建会抛 UnauthorizedAccessException，导致启动即崩。）
     private static readonly string MutexName = "Local\\SystemMonitor-SingleInstance";
+    private static readonly string ShowEventName = "Local\\SystemMonitor-ShowWindow";
     private static Mutex? _mutex;
+    private static EventWaitHandle? _showEvent;
 
     public App()
     {
@@ -26,24 +28,30 @@ public partial class App : System.Windows.Application
 
             if (!createdNew)
             {
-                // Mutex 已存在 → 已有实例在运行
-                AppLog.Info("检测到已有实例，弹窗提示后退出...");
-
-                // 同步弹窗（MessageBox 是 Win32 弹窗，构造函数阶段即可显示）
-                System.Windows.MessageBox.Show(
-                    "SystemMonitor 已经在运行中。\n\n请检查系统托盘（右下角），或关闭旧实例后重新启动。",
-                    "SystemMonitor",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-
-                // 不持有 Mutex，关闭本实例（真正的退出，避免开第二个窗口）
+                // Mutex 已存在 → 已有实例在运行：通知主实例恢复窗口（桌面快捷方式双击=唤出），本实例静默退出
+                AppLog.Info("检测到已有实例，通知其恢复窗口后退出...");
+                for (int i = 0; i < 5; i++)
+                {
+                    try { using var ev = EventWaitHandle.OpenExisting(ShowEventName); ev.Set(); break; }
+                    catch { Thread.Sleep(200); }
+                }
                 _mutex.Dispose();
                 _mutex = null;
                 Shutdown();
                 return;
             }
 
-            // 成功创建 Mutex
+            // 成功创建 Mutex：监听「唤出」信号（第二实例双击快捷方式/托盘外启动时置位）
+            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName, out _);
+            var listener = new Thread(() =>
+            {
+                while (true)
+                {
+                    try { if (!_showEvent.WaitOne()) break; } catch { break; }
+                    try { Dispatcher.BeginInvoke(() => { if (Current?.MainWindow is MainWindow mw) mw.RestoreFromTray(); }); } catch { }
+                }
+            }) { IsBackground = true, Name = "sysmon-show-listener" };
+            listener.Start();
             AppLog.Info("单实例 Mutex 创建成功（本实例为主实例）");
         }
         catch (Exception ex)
@@ -100,7 +108,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        try { _mutex?.ReleaseMutex(); _mutex?.Dispose(); } catch { }
+        try { _mutex?.ReleaseMutex(); _mutex?.Dispose(); _showEvent?.Dispose(); } catch { }
         base.OnExit(e);
     }
 }

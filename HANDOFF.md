@@ -5,7 +5,7 @@
 ## 这程序是什么
 
 Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 本地模型引擎控制枢纽**。
-首页两卡 → 硬件监控视图（圆环三卡 + GPU 显存行 + CPU/GPU 并排曲线）/ 模型引擎视图（Ollama/Strata 合一：摘要条、分段启停、切换互斥、停止+撤销、模型加载、指标、调用助手）。
+首页三卡 → 硬件监控视图（圆环三卡 + GPU 显存行 + CPU/GPU 并排曲线）/ 模型引擎视图（Ollama/Strata 合一：摘要条、分段启停、切换互斥、停止+撤销、模型加载、指标、调用助手；**所有切换/加载先弹模态确认面板，点确认才执行**）。**首页第三卡「远程监控」→ X99 第四视图**（mello：CPU/内存/GPU 环+曲线、磁盘、服务端口、Docker、内核事件；5s 轮询 http://mello.local:8077/，UseProxy=false，离线降级 "--"）。
 
 **明确不做**：模型拉取、风扇/性能模式/灯效（历史已删）、Python/浏览器/HTTP 代理（网页方案作废）。
 
@@ -21,7 +21,12 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
   - 复制按钮 → 剪贴板整串端点 ✓；Strata engine.log 指标解析 ✓
   - 单测 10/10 绿（r10 增加 tok/s 稳定样本阈值用例）；编译 0 错误
   - 修复：1s Timer 重入并发 Collect 致 LHM native AV 崩溃 → 重入锁
-- **未提交 git**（主人未要求提交，HEAD 仍是 10-25 的 `40f2577` v1.0.17）。最新单文件 exe 在 **release-r11/SystemMonitor.exe**（65.5 MB，11-12 11:05:52，当前运行中 PID 4840）；`release/`、`dist-release/` 是旧的 9.2 MB 框架依赖版，且被系统句柄长锁，**勿覆盖/删除**，发新包一律新建 `release-r12/`。
+- **git：v1.1.0 已提交推送**（另一 agent，HEAD `57aae66`，tag v1.1.0 + GitHub Release 附 exe）。**r12–r26 增量（上下文占用估算、Strata 选中色、opencode --write 修正、切换确认面板、X99 第四视图+首页远程监控卡、恢复按钮+等比字体缩放、宽屏自适应+窗口状态记忆、启动中反馈+Ollama 一键启动+绿最小化点、图形客户端 /v1 助手段、桌面快捷方式+单实例唤出）未提交**，待主人要求。最新包在 **release-r26/SystemMonitor.exe**（桌面 `SystemMonitor.lnk` 指向它，发新包记得改 .lnk）。**注意 r19–r26 是框架依赖版**（exe 约 207KB + 同目录 12–13 个文件 / 11MB，需 .NET 8 桌面运行时）；最后一个**自包含单文件**是 **release-r18/SystemMonitor.exe**（68.7MB，v1.1.0 同款，GitHub Release 附的就是它）。`release/`、`dist-release/` 及旧 r* 包被系统句柄长锁或已归档，**勿覆盖/删除**，发新包一律新建目录。
+- 2026-11-13 晚：顶栏最小化/关闭之间加恢复/最大化圆点按钮（双击顶栏同效；最大化拖顶栏=还原跟手）；整页等比字体缩放（480×680 基准，clamp 0.75–2.5，**LayoutTransform**，RenderTransform 缩小态溢出被裁已弃）。四态真机截屏 + 按钮往返/双击/拖拽验证通过，13/13 单测。
+- 2026-11-14：宽屏自适应（设计宽 ≥720：首页/引擎四格单排、监控环左明细右、摘要条三列；窄窗不变）+ 窗口状态记忆 window-state.json（位置/大小/最大化/置顶，重启恢复）。真机窄宽截屏 + 重启记忆验证通过。
+- 2026-11-15：启动中琥珀进度条（BusyKind/BusyText 全链路：进度条/分段点/摘要/顶栏徽标/首页 chip）；Ollama「一键启动 · serve + 加载模型」按钮（选中→上次→首个模型，确认面板把关）；最小化圆点改绿。真机一键全流程（确认→启动中→就绪→停止+撤销）验证通过。
+- 2026-11-16：图形客户端（Cherry Studio 等）按「地址+/models」取列表 → Ollama/Strata 必须给 /v1 基址否则 404；调用助手两引擎加「图形客户端」段（/v1 + 协议/密钥/模型 ID 口径），单测 14/14；release-r25。主人密集用机时悬浮窗会被反复收托盘：验证用单条短脚本或单测，别抢前台。
+- 2026-11-16：桌面 SystemMonitor.lnk；单实例第二实例改命名事件唤出主窗口（不再弹「已在运行」框）；双击=启动或唤出；真机验证同句柄恢复、进程数 1；release-r26。
 - 视觉迭代包 r3–r11 与各轮反馈记录见方案 md §十二；`.gitignore` 已忽略 `release*/`，这些包不再计入未跟踪项。
 - 2026-11-12 二轮视觉对齐：WPF 与原型 `推理面板-UI示意.html` 逐字对齐（色板/氛围背景/顶栏/辉光/动效/滚动条），三视图截屏比对通过。
 - 待主人：30 分钟挂机长跑、验收下结论。
@@ -40,7 +45,10 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
 - 起子进程清代理；HttpClient 用 UseProxy=false。
 - PS 5.1 无 BOM 脚本中文乱码；隐藏控制台父进程启动 GUI 会被 Windows 降级最小化→缩托盘「消失」；自动化启动用 `Start-Process explorer.exe <exe>` 拿前台，或 EnumWindows 找 -25600 隐藏句柄恢复（强恢后 WPF 不重绘会黑屏，须正常启动）。
 - 另一个 WorkBuddy 会话可能同时在调 Strata；真机测引擎前先探端口 8080/11434，避免互斥冲突。
-- 上下文占用指标暂 "--"（Strata telemetry 未解析）；Ollama tok/s 仅加载请求 done 对象可得（无原生 live metrics）。
+- 上下文占用为估算口径：log 无实时 telemetry，用末次 serve (prompt+generated)/`context N cells` 上限；Ollama tok/s 仅加载请求 done 对象可得（无原生 live metrics）。
+- 整页缩放用 **LayoutTransform** 勿改回 RenderTransform（scale<1 时设计格大于边框，RenderTransform 溢出被裁成 75% 内容）。
+- 多显示器真机截屏：VirtualScreen 原点可能为负（副屏在左），裁剪矩形必须 `rect - VirtualScreen.Location`；PS 截图先 `SetProcessDPIAware`，用 WinForms SystemInformation（System.Drawing.SystemInformation 在本机 PS 解析不到）。
+- 重启实例间隔 ≥2s：taskkill 后立即起新进程会撞单实例 Mutex（新实例弹「已在运行」卡死）；外部 ShowWindow 强恢隐藏窗口后 WPF automation peer 不复活，UIA 找不到控件，须正常启动。
 
 ## 目标机型
 

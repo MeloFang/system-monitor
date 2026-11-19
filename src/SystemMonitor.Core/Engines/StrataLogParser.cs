@@ -21,4 +21,19 @@ public static class StrataLogParser
         int I(int i) => int.Parse(m.Groups[i].Value, CultureInfo.InvariantCulture);
         return new StrataServeMetrics(I(1), I(2), I(3), D(4), D(5), I(6), D(7), D(8));
     }
+
+    private static readonly Regex ContextCells = new(@"context (\d+) cells", RegexOptions.Compiled);
+
+    /// <summary>启动行「strata-q36: context 131072 cells, …」→ 上下文上限。</summary>
+    public static int? TryParseContextCells(string line)
+    {
+        var m = ContextCells.Match(line);
+        return m.Success ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    /// <summary>上下文占用估算（尽力口径）：末次 serve (prompt+generated)/max-context。</summary>
+    public static double? ContextPct(StrataServeMetrics? m, int? maxContext)
+        => m is not null && maxContext is > 0
+            ? Math.Clamp((m.PromptTokens + m.Generated) / (double)maxContext.Value * 100, 0, 100)
+            : null;
 }

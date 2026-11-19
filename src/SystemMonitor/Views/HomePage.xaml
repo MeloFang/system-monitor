@@ -38,30 +38,26 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <Grid Margin="0,0,0,14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/><ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/><RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,10">
+                    <UniformGrid Margin="0,0,0,14"
+                                 Rows="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideInt}, ConverterParameter=2|1}"
+                                 Columns="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideInt}, ConverterParameter=2|4}">
+                        <StackPanel Margin="0,0,14,10">
                             <TextBlock Text="GPU 温度" Style="{StaticResource KLabel}"/>
                             <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Rog}"><Run x:Name="HwGpuTemp" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">°C</Run></TextBlock>
                         </StackPanel>
-                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,14,10">
                             <TextBlock Text="显存占用" Style="{StaticResource KLabel}"/>
                             <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwVram" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">/16 GB</Run></TextBlock>
                         </StackPanel>
-                        <StackPanel Grid.Row="1" Grid.Column="0">
+                        <StackPanel Margin="0,0,14,10">
                             <TextBlock Text="GPU 负载" Style="{StaticResource KLabel}"/>
                             <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwGpuLoad" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
                         </StackPanel>
-                        <StackPanel Grid.Row="1" Grid.Column="1">
+                        <StackPanel Margin="0,0,0,10">
                             <TextBlock Text="CPU 温度" Style="{StaticResource KLabel}"/>
                             <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwCpuTemp" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">°C</Run></TextBlock>
                         </StackPanel>
-                    </Grid>
+                    </UniformGrid>
                     <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
                         <Grid>
                             <TextBlock Text="进入硬件监控" Foreground="{StaticResource Rog}" FontSize="13" FontWeight="SemiBold"/>
@@ -116,6 +112,55 @@
                         <Grid>
                             <TextBlock x:Name="EngGo" Text="进入模型引擎" Foreground="{StaticResource Ollama}" FontSize="13" FontWeight="SemiBold"/>
                             <TextBlock x:Name="EngGoArr" Text="→" Foreground="{StaticResource Ollama}" FontSize="13" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <!-- 远程监控卡（X99 · mello） -->
+            <Border x:Name="CardX99" Style="{StaticResource HomeCardX99}" Margin="0,18,0,0"
+                    MouseLeftButtonUp="X99Card_Click">
+                <StackPanel>
+                    <Grid Margin="0,0,0,16">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="44" Height="44" CornerRadius="12" Background="#10202f"
+                                    BorderBrush="{StaticResource Info}" BorderThickness="1" Effect="{StaticResource GlowInfo}" Margin="0,0,12,0">
+                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource Info}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M4 5h16v6H4zM4 13h16v6H4zM7 8h.01M7 16h.01M11 8h6M11 16h6"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="远程监控" FontSize="17" FontWeight="ExtraBold"/>
+                                <TextBlock Text="X99 · mello" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <Border x:Name="X99StatusBd" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                CornerRadius="14" Padding="9,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line2}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="X99Pd" Width="7" Height="7" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="X99Status" Text="离线" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="CPU" Style="{StaticResource KLabel}"/>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Cpu}"><Run x:Name="X99Cpu" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="GPU" Style="{StaticResource KLabel}"/>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Gpu}"><Run x:Name="X99Gpu" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="内存" Style="{StaticResource KLabel}"/>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Ram}"><Run x:Name="X99Mem" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                        </StackPanel>
+                    </Grid>
+                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
+                        <Grid>
+                            <TextBlock Text="进入远程监控" Foreground="{StaticResource Info}" FontSize="13" FontWeight="SemiBold"/>
+                            <TextBlock Text="→" Foreground="{StaticResource Info}" FontSize="13" HorizontalAlignment="Right"/>
                         </Grid>
                     </Border>
                 </StackPanel>

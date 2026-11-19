@@ -14,6 +14,7 @@ public partial class EngineView : UserControl
     private bool _suppressSel;
     private string _helpKey = "";
     private bool _esPulse;
+    private bool _busyPulse;
 
     public EngineView()
     {
@@ -39,6 +40,11 @@ public partial class EngineView : UserControl
         _pane = kind;
         if (!Hub.Engines.Status(kind).Running && !Hub.Engines.IsBusy)
         {
+            var other = kind == EngineKind.Ollama ? EngineKind.Strata : EngineKind.Ollama;
+            var detail = Hub.Engines.Status(other).Running
+                ? $"将停止 {EngineInfo.DisplayName(other)}（释放显存），再启动 {EngineInfo.DisplayName(kind)}。"
+                : $"启动 {EngineInfo.DisplayName(kind)}。";
+            if (!await Hub.Confirm("切换引擎", detail)) { Refresh(); return; }
             var ok = await Hub.Engines.StartAsync(kind);
             Hub.Toast(ok ? $"{EngineInfo.DisplayName(kind)} 已启动 · 显存加载中" : Hub.Engines.LastError ?? "启动失败",
                 ok ? "ok" : "warn", null);
@@ -50,6 +56,11 @@ public partial class EngineView : UserControl
     private async void SwitchBtn_Click(object sender, RoutedEventArgs e)
     {
         var target = _pane == EngineKind.Ollama ? EngineKind.Strata : EngineKind.Ollama;
+        var cur = Hub.Engines.Active;
+        var detail = cur is null
+            ? $"启动 {EngineInfo.DisplayName(target)}。"
+            : $"先停止 {EngineInfo.DisplayName(cur.Value)}（释放显存），再启动 {EngineInfo.DisplayName(target)}。";
+        if (!await Hub.Confirm("切换引擎", detail)) return;
         var ok = await Hub.Engines.SwitchAsync(target);
         if (ok)
         {
@@ -115,15 +126,44 @@ public partial class EngineView : UserControl
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSel || ModelList.SelectedItem is not OllamaModelInfo m || Hub.Engines.IsBusy) return;
-        if (m.Name == Hub.Engines.Status(EngineKind.Ollama).Model) return;
+        var loaded = Hub.Engines.Status(EngineKind.Ollama).Model;
+        if (m.Name == loaded) return;
+        if (!await Hub.Confirm("切换模型", $"Ollama 加载 {m.Name}（当前：{loaded ?? "无"}）。"))
+        {
+            _suppressSel = true;
+            ModelList.SelectedItem = ModelList.Items.OfType<OllamaModelInfo>().FirstOrDefault(x => x.Name == loaded);
+            _suppressSel = false;
+            return;
+        }
         var ok = await Hub.Engines.LoadOllamaModelAsync(m.Name);
         Hub.Toast(ok ? $"已加载 {m.Name}" : Hub.Engines.LastError ?? $"加载 {m.Name} 失败", ok ? "ok" : "warn", null);
+        Refresh();
+    }
+
+    /// <summary>Ollama 一键启动：未运行先 serve（互斥自动停 Strata），再加载 选中→上次→首个 模型。</summary>
+    private async void OllamaQuickBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (Hub.Engines.IsBusy) return;
+        var name = (ModelList.SelectedItem as OllamaModelInfo)?.Name
+            ?? Hub.Engines.State.OllamaModel
+            ?? ModelList.Items.OfType<OllamaModelInfo>().FirstOrDefault()?.Name;
+        if (name is null) { Hub.Toast("无本地模型 · 先手动 ollama pull 一个模型", "warn", null); return; }
+        var running = Hub.Engines.Status(EngineKind.Ollama).Running;
+        var other = Hub.Engines.Status(EngineKind.Strata).Running;
+        var detail = (running ? $"Ollama 已在运行，将加载 {name}。" : $"启动 Ollama 并加载 {name}。")
+            + (other ? " 先停止 Strata（释放显存）。" : "");
+        if (!await Hub.Confirm("一键启动 Ollama", detail)) return;
+        var ok = await Hub.Engines.LoadOllamaModelAsync(name);
+        Hub.Toast(ok ? $"Ollama 就绪 · 已加载 {name}" : Hub.Engines.LastError ?? "一键启动失败", ok ? "ok" : "warn", null);
+        await RefreshListsAsync();
         Refresh();
     }
 
     private async void StrataLoadBtn_Click(object sender, RoutedEventArgs e)
     {
         if (FamList.SelectedItem is not string fam || QuantList.SelectedItem is not string quant || Hub.Engines.IsBusy) return;
+        var running = Hub.Engines.Status(EngineKind.Strata).Running;
+        if (!await Hub.Confirm("加载 Strata 模型", $"{fam} {quant}{(running ? "（将重启 Strata）" : "")}。")) return;
         var ok = await Hub.Engines.LoadStrataAsync(fam, quant);
         Hub.Toast(ok ? $"Strata 已加载 {fam} {quant}" : Hub.Engines.LastError ?? "加载失败", ok ? "ok" : "warn", null);
         Refresh();
@@ -169,14 +209,27 @@ public partial class EngineView : UserControl
             ? "无活跃引擎 · 点引擎名启动"
             : $"当前在跑 · {EngineInfo.DisplayName(act.Value)} · {EngineInfo.Endpoint(act.Value)}";
 
-        SegOllamaDot.Fill = (Brush)FindResource(e.Status(EngineKind.Ollama).Running ? "Ok" : "Faint");
-        SegStrataDot.Fill = (Brush)FindResource(e.Status(EngineKind.Strata).Running ? "Ok" : "Faint");
-        SegOllamaDot.Effect = e.Status(EngineKind.Ollama).Running ? (DropShadowEffect)FindResource("GlowOk") : null;
-        SegStrataDot.Effect = e.Status(EngineKind.Strata).Running ? (DropShadowEffect)FindResource("GlowOk") : null;
+        SegOllamaDot.Fill = (Brush)FindResource(busy && e.BusyKind == EngineKind.Ollama ? "Warn" : e.Status(EngineKind.Ollama).Running ? "Ok" : "Faint");
+        SegStrataDot.Fill = (Brush)FindResource(busy && e.BusyKind == EngineKind.Strata ? "Warn" : e.Status(EngineKind.Strata).Running ? "Ok" : "Faint");
+        SegOllamaDot.Effect = busy && e.BusyKind == EngineKind.Ollama ? (DropShadowEffect)FindResource("GlowWarn")
+            : e.Status(EngineKind.Ollama).Running ? (DropShadowEffect)FindResource("GlowOk") : null;
+        SegStrataDot.Effect = busy && e.BusyKind == EngineKind.Strata ? (DropShadowEffect)FindResource("GlowWarn")
+            : e.Status(EngineKind.Strata).Running ? (DropShadowEffect)FindResource("GlowOk") : null;
         StyleSeg(SegOllama, _pane == EngineKind.Ollama, "Ollama");
         StyleSeg(SegStrata, _pane == EngineKind.Strata, "Strata");
         SwitchBtn.IsEnabled = !busy;
         StopBtn.IsEnabled = !busy && act is not null;
+        OllamaQuickBtn.IsEnabled = !busy;
+        StrataLoadBtn.IsEnabled = !busy;
+
+        // 启动/加载进度条：琥珀呼吸点 + 实时文案
+        BusyBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (busy)
+        {
+            BusyLabel.Text = e.BusyText ?? "进行中…";
+            if (!_busyPulse) { UiAnim.Pulse(BusyDot, (DropShadowEffect)FindResource("GlowWarn")); _busyPulse = true; }
+        }
+        else if (_busyPulse) { UiAnim.StopPulse(BusyDot); _busyPulse = false; }
 
         EsDot.Fill = (Brush)FindResource(st.Running ? "Ok" : "Faint");
         if (st.Running && !_esPulse) { UiAnim.Pulse(EsDot, (DropShadowEffect)FindResource("GlowOk")); _esPulse = true; }
@@ -186,6 +239,7 @@ public partial class EngineView : UserControl
         EsState.Text = busy ? e.BusyText ?? "进行中…"
             : st.Running ? $"运行中 · PID {(st.Pid is null ? "外部" : st.Pid)} · {(st.Since is null ? "--" : FmtUp(DateTime.Now - st.Since.Value))}"
             : "已停止 · 点上方引擎名启动";
+        EsState.Foreground = (Brush)FindResource(busy ? "Warn" : "Faint");
         EsDesc.Text = _pane == EngineKind.Ollama ? "本地模型推理 · OpenAI 兼容 · 全显存驻留" : "本地模型推理 · OpenAI / Anthropic 兼容 · GPU+RAM";
         EsModel.Text = st.Model ?? "--";
         var tok = _pane == EngineKind.Ollama ? Hub.Metrics.OllamaTok : Hub.Metrics.StableGenTok;
@@ -201,7 +255,7 @@ public partial class EngineView : UserControl
             MTok.Text = Hub.Metrics.StableGenTok is null ? "--" : $"{Hub.Metrics.StableGenTok:0.0} tok/s";
             MPrompt.Text = Hub.Metrics.StablePromptTok is null ? "--" : $"{Hub.Metrics.StablePromptTok:0.0} tok/s";
             MCache.Text = m is null ? "--" : $"{m.CacheHit:0}%";
-            MCtx.Text = "--";
+            MCtx.Text = Hub.Metrics.StrataContextPct is null ? "--" : $"{Hub.Metrics.StrataContextPct:0.0}%";
         }
         else
         {

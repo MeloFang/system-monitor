@@ -14,16 +14,29 @@ namespace SystemMonitor;
 
 public partial class MainWindow : Window
 {
+    /// <summary>缩放前的设计宽度，供视图做宽屏自适应（≥720 切宽布局）。</summary>
+    public static readonly DependencyProperty DesignWidthProperty =
+        DependencyProperty.Register(nameof(DesignWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(480.0));
+
+    public double DesignWidth
+    {
+        get => (double)GetValue(DesignWidthProperty);
+        set => SetValue(DesignWidthProperty, value);
+    }
+
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _toastTimer = new();
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     private NotifyIcon? _tray;
     private bool _closing;
     private bool _initErrorShown;
+    private bool _startMaximized;
+    private bool _stateLoaded;
     private int _uiLogCount;
     private Action? _undo;
     private string? _lastEngineError, _lastEngineWarning;
     private int _collecting;
-    private bool _hwPulse, _engPulse;
+    private bool _hwPulse, _engPulse, _busyPulse;
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppName = "system-monitor";
@@ -31,6 +44,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadWindowState();
 
         Hub.Sensors = new SensorService();
         Hub.Metrics = new MetricsService();
@@ -38,17 +52,25 @@ public partial class MainWindow : Window
             System.IO.Path.Combine(AppLog.LogDirectory, "engine-state.json"),
             () => Hub.Latest.GpuMemUsed);
         Hub.Engines.Changed += () => Dispatcher.BeginInvoke(OnEnginesChanged);
+        Hub.X99 = new X99Service();
+        Hub.X99.Changed += () => Dispatcher.BeginInvoke(() => Hub.RaiseTick());
         Hub.Toast = ShowToast;
         Hub.Navigate = Show;
+        Hub.Confirm = ConfirmAsync;
 
         _timer.Tick += async (_, _) => await RefreshAsync();
         _toastTimer.Tick += (_, _) => ToastBox.Visibility = Visibility.Collapsed;
+        _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveWindowState(); };
+        LocationChanged += (_, _) => QueueSave();
+        SizeChanged += (_, _) => QueueSave();
 
         Loaded += async (_, _) =>
         {
             Show("home");
             await RefreshAsync();
             _timer.Start();
+            if (_startMaximized) WindowState = WindowState.Maximized;
+            _stateLoaded = true;
             if (!_initErrorShown && !Hub.Sensors.HardwareReady)
             {
                 _initErrorShown = true;
@@ -57,30 +79,51 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            _closing = true;
+            SaveWindowState();
             _timer.Stop();
             Hub.Sensors.Dispose();
             Hub.Engines.Dispose();
+            Hub.X99.Dispose();
             if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
         };
         StateChanged += (_, _) =>
         {
+            UpdateMaxBtn();
+            QueueSave();
             if (WindowState == WindowState.Minimized && _tray is not null)
             {
                 Hide();
                 _tray.ShowBalloonTip(1500, AppName, "已最小化到托盘，双击图标恢复", ToolTipIcon.None);
             }
         };
-        SizeChanged += (_, _) =>
-        {
-            // 窄窗口隐藏时钟，保证顶栏不溢出（原型 ≤640 同口径）
-            ClockText.Visibility = ActualWidth < 760 ? Visibility.Collapsed : Visibility.Visible;
-            // 悬浮窗宽度下收起状态徽标（状态在视图内仍有展示）
-            var chips = ActualWidth < 560 ? Visibility.Collapsed : Visibility.Visible;
-            SensorChip.Visibility = chips;
-            EngineBadge.Visibility = chips;
-        };
 
         InitTray();
+        UpdateMaxBtn();
+    }
+
+    // ---------- 等比缩放：窗口变大/变小时整页（含字体）随动 ----------
+
+    private const double BaseW = 480, BaseH = 680;
+
+    private void Frame_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // 边框 1px×2；以 480×680 为基准等比缩放，保证放大不稀疏、缩小不溢出
+        double w = e.NewSize.Width - 2, h = e.NewSize.Height - 2;
+        if (w < 10 || h < 10) return;
+        double scale = Math.Clamp(Math.Min(w / BaseW, h / BaseH), 0.75, 2.5);
+        RootGrid.Width = w / scale;
+        RootGrid.Height = h / scale;
+        // LayoutTransform 参与布局：缩放后恰好占满边框，避免 RenderTransform 溢出被裁
+        RootGrid.LayoutTransform = new ScaleTransform(scale, scale);
+
+        // 顶栏收起逻辑按“设计宽度”判断，与缩放后的视觉口径一致
+        double dw = w / scale;
+        DesignWidth = dw;
+        ClockText.Visibility = dw < 760 ? Visibility.Collapsed : Visibility.Visible;
+        var chips = dw < 560 ? Visibility.Collapsed : Visibility.Visible;
+        SensorChip.Visibility = chips;
+        EngineBadge.Visibility = chips;
     }
 
     // ---------- 导航 ----------
@@ -91,10 +134,11 @@ public partial class MainWindow : Window
         {
             "monitor" => new Views.MonitorView(),
             "engine" => new Views.EngineView(),
+            "x99" => new Views.X99View(),
             _ => new Views.HomePage(),
         };
         BackBtn.Visibility = view == "home" ? Visibility.Collapsed : Visibility.Visible;
-        Crumb.Text = view switch { "monitor" => "/ 硬件监控", "engine" => "/ 模型引擎", _ => "" };
+        Crumb.Text = view switch { "monitor" => "/ 硬件监控", "engine" => "/ 模型引擎", "x99" => "/ X99 远程", _ => "" };
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => Show("home");
@@ -128,20 +172,33 @@ public partial class MainWindow : Window
             if (!hw && _hwPulse) { UiAnim.StopPulse(SensorPd); _hwPulse = false; }
 
             var act = Hub.Engines.Active;
-            EngineBadgeText.Text = act is null ? "无" : EngineInfo.DisplayName(act.Value);
-            EngineBadgeText.Foreground = (Brush)FindResource(act switch
+            if (Hub.Engines.IsBusy)
             {
-                EngineKind.Ollama => "Ollama",
-                EngineKind.Strata => "Strata",
-                _ => "Text",
-            });
-            if (act is not null && !_engPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
-            if (act is null)
-            {
+                // 启动/停止进行中：顶栏徽标琥珀呼吸，一眼可见「正在启动」
+                EngineBadgeText.Text = Hub.Engines.BusyText?.Contains("停止") == true ? "停止中" : "启动中";
+                EngineBadgeText.Foreground = (Brush)FindResource("Warn");
+                EngineDot.Fill = (Brush)FindResource("Warn");
                 if (_engPulse) { UiAnim.StopPulse(EngineDot); _engPulse = false; }
-                EngineDot.Fill = (Brush)FindResource("Faint");
+                if (!_busyPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowWarn")); _busyPulse = true; }
             }
-            else EngineDot.Fill = (Brush)FindResource("Ok");
+            else
+            {
+                if (_busyPulse) { UiAnim.StopPulse(EngineDot); _busyPulse = false; }
+                EngineBadgeText.Text = act is null ? "无" : EngineInfo.DisplayName(act.Value);
+                EngineBadgeText.Foreground = (Brush)FindResource(act switch
+                {
+                    EngineKind.Ollama => "Ollama",
+                    EngineKind.Strata => "Strata",
+                    _ => "Text",
+                });
+                if (act is not null && !_engPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
+                if (act is null)
+                {
+                    if (_engPulse) { UiAnim.StopPulse(EngineDot); _engPulse = false; }
+                    EngineDot.Fill = (Brush)FindResource("Faint");
+                }
+                else EngineDot.Fill = (Brush)FindResource("Ok");
+            }
 
             if (++_uiLogCount % 30 == 1)
                 AppLog.Info(string.Format(CultureInfo.InvariantCulture,
@@ -195,6 +252,31 @@ public partial class MainWindow : Window
         u?.Invoke();
     }
 
+    // ---------- 切换确认面板 ----------
+
+    private TaskCompletionSource<bool>? _confirmTcs;
+
+    public Task<bool> ConfirmAsync(string title, string detail)
+    {
+        ConfirmTitle.Text = title;
+        ConfirmDetail.Text = detail;
+        ConfirmBox.Visibility = Visibility.Visible;
+        _confirmTcs = new TaskCompletionSource<bool>();
+        return _confirmTcs.Task;
+    }
+
+    private void ConfirmOk_Click(object sender, RoutedEventArgs e)
+    {
+        ConfirmBox.Visibility = Visibility.Collapsed;
+        _confirmTcs?.TrySetResult(true);
+    }
+
+    private void ConfirmCancel_Click(object sender, RoutedEventArgs e)
+    {
+        ConfirmBox.Visibility = Visibility.Collapsed;
+        _confirmTcs?.TrySetResult(false);
+    }
+
     // ---------- 托盘与开机自启 ----------
 
     private void InitTray()
@@ -208,6 +290,7 @@ public partial class MainWindow : Window
         {
             Topmost = !Topmost;
             topItem.Checked = Topmost;
+            QueueSave();
         };
         menu.Items.Add(topItem);
         var autoItem = new ToolStripMenuItem("开机自启") { Checked = IsAutoStartEnabled() };
@@ -230,7 +313,7 @@ public partial class MainWindow : Window
         _tray.DoubleClick += (_, _) => RestoreFromTray();
     }
 
-    private void RestoreFromTray()
+    public void RestoreFromTray()
     {
         Show();
         WindowState = WindowState.Normal;
@@ -343,9 +426,105 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    // ---------- 窗口状态记忆 ----------
+
+    private sealed class WindowStateDto
+    {
+        public double Left { get; set; }
+        public double Top { get; set; }
+        public double Width { get; set; }
+        public double Height { get; set; }
+        public bool Maximized { get; set; }
+        public bool Topmost { get; set; }
+    }
+
+    private static string StatePath => System.IO.Path.Combine(AppLog.LogDirectory, "window-state.json");
+
+    private void LoadWindowState()
+    {
+        try
+        {
+            if (!System.IO.File.Exists(StatePath)) return;
+            var s = System.Text.Json.JsonSerializer.Deserialize<WindowStateDto>(System.IO.File.ReadAllText(StatePath));
+            if (s is null || s.Width < 200 || s.Height < 200) return;
+            double vx = SystemParameters.VirtualScreenLeft, vy = SystemParameters.VirtualScreenTop;
+            double vw = SystemParameters.VirtualScreenWidth, vh = SystemParameters.VirtualScreenHeight;
+            Width = Math.Clamp(s.Width, 480, vw);
+            Height = Math.Clamp(s.Height, 480, vh);
+            Left = Math.Clamp(s.Left, vx, Math.Max(vx, vx + vw - Width));
+            Top = Math.Clamp(s.Top, vy, Math.Max(vy, vy + vh - Height));
+            Topmost = s.Topmost;
+            _startMaximized = s.Maximized;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("读取窗口状态失败，使用默认", ex);
+        }
+    }
+
+    private void QueueSave()
+    {
+        if (!_stateLoaded || _closing) return;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveWindowState()
+    {
+        try
+        {
+            var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            if (b.Width < 200 || b.Height < 200) return;
+            var dto = new WindowStateDto
+            {
+                Left = b.Left,
+                Top = b.Top,
+                Width = b.Width,
+                Height = b.Height,
+                Maximized = WindowState == WindowState.Maximized,
+                Topmost = Topmost,
+            };
+            System.IO.File.WriteAllText(StatePath, System.Text.Json.JsonSerializer.Serialize(dto));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("保存窗口状态失败", ex);
+        }
+    }
+
     // ---------- 窗口控制 ----------
 
-    private void TitleBar_Drag(object sender, System.Windows.Input.MouseButtonEventArgs e) => DragMove();
+    private void TitleBar_Drag(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        // 双击顶栏 = 最大化/还原（Windows 惯例）
+        if (e.ClickCount == 2) { ToggleMaximize(); return; }
+        // 最大化时按住顶栏拖动 = 还原并跟手（解决“全屏后缩不回去”）
+        if (WindowState == WindowState.Maximized)
+        {
+            var p = e.GetPosition(this);
+            double ratio = p.X / Math.Max(1.0, ActualWidth);
+            var sp = PointToScreen(p);
+            WindowState = WindowState.Normal;
+            Left = sp.X - RestoreBounds.Width * ratio;
+            Top = sp.Y - 16;
+        }
+        DragMove();
+    }
+
+    private void Restore_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void ToggleMaximize()
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        UpdateMaxBtn();
+    }
+
+    private void UpdateMaxBtn()
+    {
+        bool max = WindowState == WindowState.Maximized;
+        MaxBtn.ToolTip = max ? "还原窗口大小" : "最大化窗口";
+        MaxBtn.Background = (Brush)FindResource(max ? "Info" : "Overlay");
+    }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 

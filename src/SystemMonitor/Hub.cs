@@ -10,6 +10,7 @@ public static class Hub
     public static SensorService Sensors = null!;
     public static EngineControlService Engines = null!;
     public static MetricsService Metrics = null!;
+    public static X99Service X99 = null!;
     public static SensorSnapshot Latest = SensorSnapshot.Empty;
     public static readonly History Hist = new();
 
@@ -21,6 +22,9 @@ public static class Hub
 
     /// <summary>MainWindow 注册的导航入口（home/monitor/engine）。</summary>
     public static Action<string> Navigate = _ => { };
+
+    /// <summary>模态确认面板：标题+详情，点确认返回 true，取消返回 false。</summary>
+    public static Func<string, string, Task<bool>> Confirm = (_, _) => Task.FromResult(true);
 }
 
 /// <summary>近 60s 滚动历史，供 sparkline。</summary>

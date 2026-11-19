@@ -1,14 +1,14 @@
 # system-monitor
 
-Windows 桌面**硬件监控 + 本地模型引擎控制**枢纽。WPF / .NET 8 单文件 exe，硬件只读采集，引擎走官方 CLI 与 HTTP 接口。
+Windows 桌面**硬件监控 + 本地模型引擎控制 + 远程机器监控**枢纽。WPF / .NET 8 exe，硬件只读采集，引擎走官方 CLI 与 HTTP 接口。
 
-> 当前版本 **v1.1.0 · 推理控制枢纽**：从「纯监控面板」扩展为三视图桌面枢纽（首页 / 硬件监控 / 模型引擎）。
+> 已发布版本 **v1.1.0 · 推理控制枢纽**：从「纯监控面板」扩展为三视图桌面枢纽（首页 / 硬件监控 / 模型引擎）。工作区后续增量到 r26（X99 远程监控视图、宽屏自适应、一键启动、图形客户端配置、桌面快捷方式），见 `HANDOFF.md`。
 
 ## 功能
 
 ### 首页
-- 两个入口卡片：**硬件监控** / **模型引擎**
-- 实时摘要：CPU / GPU 温度、GPU 负载、显存占用、当前引擎与模型、生成速度、完整端点
+- 三个入口卡片：**硬件监控** / **模型引擎** / **远程监控（X99）**
+- 实时摘要：CPU / GPU 温度、GPU 负载、显存占用、当前引擎与模型、生成速度、完整端点、远程机在线状态
 
 ### 硬件监控
 - **CPU**：温度、使用率、各核平均频率、电压、完整型号名
@@ -20,8 +20,15 @@ Windows 桌面**硬件监控 + 本地模型引擎控制**枢纽。WPF / .NET 8 �
 - **启停与切换**：分段启动 / 停止，互斥切换（起一个前先停另一个，释放显存），停止后可撤销
 - **模型管理**：Ollama 列出本地已拉取模型，点选即加载；Strata 从落地目录（默认 `E:\Strata-Models`）选 family + quant 后 `launch`
 - **实时指标**：生成速度 tok/s（最近 60s 曲线）、输入速度、缓存命中、上下文占用（Strata 解析 engine.log；Ollama 取请求 done 对象，部分指标尽力而为）
-- **调用助手**：当前引擎端点、opencode / Claude Code 配置、curl / Python 示例，一键复制
+- **调用助手**：当前引擎端点、opencode / Claude Code、图形客户端（Cherry Studio 等）配置、curl / Python 示例，一键复制
+- **启动中反馈**：琥珀进度条实时显示互斥停止 → 等显存 → 等就绪 → 加载模型；Ollama 支持「一键启动 · serve + 加载模型」；停止给 toast + 撤销
 - 显存占用按**设备级**口径显示（含全部进程与桌面占用），切换引擎时以「基线 + 500MB / 10s」作为释放判据
+
+### 远程监控（X99）
+- 5s 轮询 `http://mello.local:8077/`（HTML 页面解析，无 JSON 接口），UseProxy=false；离线保留旧值并显示 `--`
+- CPU / 内存 / GPU 环图与曲线、磁盘占用、服务端口、Docker 容器展开、内核事件、Swap 告警条
+
+**窗口**：默认 480×680 紧凑悬浮窗，整页等比缩放（基准 480×680，0.75–2.5，`LayoutTransform`）；设计宽 ≥720 时首页/引擎四格单排、监控环左明细右、摘要条三列。窗口位置/大小/最大化/置顶状态重启后恢复（`window-state.json`）。双击 = 启动或唤出已运行实例（桌面快捷方式 `SystemMonitor.lnk`；单实例通过命名事件唤出原窗口，不弹重复提示）。
 
 **不做**：模型拉取（新增模型仍走 `ollama pull` / hf-mirror + `ollama create`）、风扇显示与控制、性能模式切换、灯效、GPU 输出模式、小程序。
 
@@ -33,7 +40,9 @@ Windows 桌面**硬件监控 + 本地模型引擎控制**枢纽。WPF / .NET 8 �
 - 直链下载：https://github.com/MeloFang/system-monitor/releases/download/v1.1.0/SystemMonitor.exe
 - 以后有新版看这里：https://github.com/MeloFang/system-monitor/releases/latest
 
-自包含单文件（约 65.5 MB），已内嵌 .NET 运行时，无需安装 .NET，双击即用。想自行构建则往下看。
+v1.1.0 Release 是**自包含单文件**（约 65.5 MB），已内嵌 .NET 运行时，无需安装 .NET，双击即用。
+
+> 本机工作区后续迭代包 r19–r26 为**框架依赖版**（exe 约 207KB + 同目录 12–13 个文件，需先装 .NET 8 桌面运行时）；最后一个自包含单文件是 r18。想自行构建则往下看。
 
 双击 `SystemMonitor.exe` 即可，无需安装。
 
@@ -42,7 +51,7 @@ Windows 桌面**硬件监控 + 本地模型引擎控制**枢纽。WPF / .NET 8 �
 - **引擎控制前提**：本机已安装 Ollama（`:11434`）或 Strata（`:8080`），否则对应引擎显示"未安装 / 起不来"
 - 自行构建默认是**框架依赖版**，需要 **.NET 8 桌面运行时**（Release 的自包含版则不需要）
 - 点右上角 `—` 最小化到托盘；点 `✕` 也是缩到托盘（继续后台采集），要彻底退出用托盘菜单的"退出"
-- 默认窗口是 420×680 紧凑悬浮窗，托盘菜单可切换"悬浮置顶"
+- 默认窗口是 480×680 紧凑悬浮窗（最小宽度 480，保证 Ollama/Strata/切换/停止四按钮单排），托盘菜单可切换"悬浮置顶"
 
 ## 托盘菜单
 
@@ -66,6 +75,7 @@ Windows 桌面**硬件监控 + 本地模型引擎控制**枢纽。WPF / .NET 8 �
 | 可用内存 | 总量 − 已用（LHM 口径） |
 | 引擎状态 / tok/s / 模型列表 | Ollama HTTP API、Strata CLI 与 `engine.log` 解析 |
 | 引擎进程 | 官方 CLI 子进程（`ollama serve` / `strata launch`） |
+| X99 远程机指标 | `http://mello.local:8077/` HTML 解析（5s 轮询，UseProxy=false） |
 
 全程走官方接口与开源库，**不读取、不修改 Armoury Crate 的任何进程或文件**；硬件侧只读，唯一的写操作是引擎进程起停。
 
@@ -93,6 +103,10 @@ Windows 桌面**硬件监控 + 本地模型引擎控制**枢纽。WPF / .NET 8 �
 
 **tok/s 偶尔为空**：Ollama 没有原生 live metrics，仅在加载请求的 done 对象里能取到；Strata 从 `engine.log` 解析，稳定样本阈值 ≥32 token 才采纳。
 
+**图形客户端（Cherry Studio 等）取不到模型**：客户端按「API 地址 + `/models`」取列表，而 Ollama 根地址的 `/models` 返回 404；OpenAI 兼容列表在 `/v1/models`。API 地址填 `http://127.0.0.1:11434/v1`（Strata 为 `http://127.0.0.1:8080/v1`）、协议选 OpenAI Chat Completions、密钥任意非空、模型 ID 与 tag 逐字一致。调用助手有可复制的整段配置。
+
+**opencode 接 Strata**：跑 `strata connect opencode --write --yes`（调用助手有一键复制；**不带 `--write` 只预览不写盘**，模型列表里就找不到 Strata），合并写入 `~/.config/opencode/opencode.json`，`baseURL http://127.0.0.1:8080/v1`。注意：配置里 `limit.input=126976` 必须在，否则 OpenCode 不压缩对话；首次启动需联网下载 npm 插件（可能超一分钟）；脚本/SSH 里用 `opencode run "任务" < /dev/null`；系统提示与工具约占 7.4K tokens。模型在 picker 里显示为 **Strata (local) → Qwen3.8-Flash-Next (local)**（Strata 的显示名，不是 qwen3.6 字样）。
+
 ## 开发与构建
 
 ```bash
@@ -103,6 +117,6 @@ dotnet publish src/SystemMonitor -c Release -r win-x64 --self-contained -p:Publi
 
 发布前先结束正在运行的 `SystemMonitor.exe`，否则单文件发布因文件占用失败；被系统句柄锁住的旧 `release*/` 目录不要覆盖，输出到新目录。
 
-单元测试当前 10/10（纯逻辑：格式化、日志解析、模型列表解析、显存判据）。
+单元测试当前 14/14（纯逻辑：格式化、日志解析、模型列表解析、显存判据、上下文估算、调用助手图形客户端段等）。
 
 项目文档：`PRODUCT.md`（范围）、`PLAN.md`（进度）、`AGENTS.md`（开发纪律）、`HANDOFF.md`（续接说明）。

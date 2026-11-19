@@ -42,26 +42,35 @@
                         </StackPanel>
                         <TextBlock x:Name="CpuName" Text="--" FontSize="11" Foreground="{StaticResource Faint}"
                                    TextTrimming="CharacterEllipsis" Margin="0,0,0,16"/>
-                        <Grid Width="150" Height="150" HorizontalAlignment="Center" Margin="0,0,0,16">
-                            <ctl:RingGauge x:Name="CpuRing" Stroke="{StaticResource Cpu}" Max="100" Effect="{StaticResource GlowCpu}"/>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="CpuTempNum" Style="{StaticResource BigNum}" Text="--"/>
-                                <TextBlock Text="°C" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                <TextBlock Text="温度" FontSize="10.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=star auto}"/>
+                                <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=zero star}"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid Width="150" Height="150" Style="{StaticResource RingWide}">
+                                <ctl:RingGauge x:Name="CpuRing" Stroke="{StaticResource Cpu}" Max="100" Effect="{StaticResource GlowCpu}"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="CpuTempNum" Style="{StaticResource BigNum}" Text="--"/>
+                                    <TextBlock Text="°C" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="温度" FontSize="10.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Style="{StaticResource DetailWide}">
+                                <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="使用率" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="CpuLoadText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Cpu}"/>
+                                </Grid>
+                                <ProgressBar x:Name="CpuLoadBar" Style="{StaticResource Bar}" Foreground="{StaticResource Cpu}" Margin="0,0,0,9"/>
+                                <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="频率" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="CpuClockText" Grid.Column="1" Style="{StaticResource Value}"/>
+                                </Grid>
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="电压" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="CpuVoltText" Grid.Column="1" Style="{StaticResource Value}"/>
+                                </Grid>
                             </StackPanel>
-                        </Grid>
-                        <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="使用率" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="CpuLoadText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Cpu}"/>
-                        </Grid>
-                        <ProgressBar x:Name="CpuLoadBar" Style="{StaticResource Bar}" Foreground="{StaticResource Cpu}" Margin="0,0,0,9"/>
-                        <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="频率" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="CpuClockText" Grid.Column="1" Style="{StaticResource Value}"/>
-                        </Grid>
-                        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="电压" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="CpuVoltText" Grid.Column="1" Style="{StaticResource Value}"/>
                         </Grid>
                     </StackPanel>
                 </Grid>
@@ -84,33 +93,42 @@
                         </StackPanel>
                         <TextBlock x:Name="GpuName" Text="--" FontSize="11" Foreground="{StaticResource Faint}"
                                    TextTrimming="CharacterEllipsis" Margin="0,0,0,16"/>
-                        <Grid Width="150" Height="150" HorizontalAlignment="Center" Margin="0,0,0,16">
-                            <ctl:RingGauge x:Name="GpuRing" Stroke="{StaticResource Gpu}" Max="100" Effect="{StaticResource GlowGpu}"/>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="GpuTempNum" Style="{StaticResource BigNum}" Text="--"/>
-                                <TextBlock Text="°C" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                <TextBlock Text="温度" FontSize="10.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=star auto}"/>
+                                <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=zero star}"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid Width="150" Height="150" Style="{StaticResource RingWide}">
+                                <ctl:RingGauge x:Name="GpuRing" Stroke="{StaticResource Gpu}" Max="100" Effect="{StaticResource GlowGpu}"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="GpuTempNum" Style="{StaticResource BigNum}" Text="--"/>
+                                    <TextBlock Text="°C" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="温度" FontSize="10.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Style="{StaticResource DetailWide}">
+                                <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="使用率" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="GpuLoadText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Gpu}"/>
+                                </Grid>
+                                <ProgressBar x:Name="GpuLoadBar" Style="{StaticResource Bar}" Foreground="{StaticResource Gpu}" Margin="0,0,0,9"/>
+                                <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="核心 / 显存频率" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="GpuClockText" Grid.Column="1" Style="{StaticResource Value}"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="功耗 TGP" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="GpuPowerText" Grid.Column="1" Style="{StaticResource Value}"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="显存占用" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="GpuVramText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Ram}"/>
+                                </Grid>
+                                <ProgressBar x:Name="GpuVramBar" Style="{StaticResource Bar}" Foreground="{StaticResource VramGrad}" Effect="{StaticResource GlowRam}" Margin="0,0,0,4"/>
+                                <TextBlock Text="设备级含桌面占用 · 切引擎判据 基线+500MB / 10s" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
-                        <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="使用率" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="GpuLoadText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Gpu}"/>
-                        </Grid>
-                        <ProgressBar x:Name="GpuLoadBar" Style="{StaticResource Bar}" Foreground="{StaticResource Gpu}" Margin="0,0,0,9"/>
-                        <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="核心 / 显存频率" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="GpuClockText" Grid.Column="1" Style="{StaticResource Value}"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="功耗 TGP" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="GpuPowerText" Grid.Column="1" Style="{StaticResource Value}"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="显存占用" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="GpuVramText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Ram}"/>
-                        </Grid>
-                        <ProgressBar x:Name="GpuVramBar" Style="{StaticResource Bar}" Foreground="{StaticResource VramGrad}" Effect="{StaticResource GlowRam}" Margin="0,0,0,4"/>
-                        <TextBlock Text="设备级含桌面占用 · 切引擎判据 基线+500MB / 10s" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -132,28 +150,37 @@
                         </StackPanel>
                         <TextBlock x:Name="MemName" Text="--" FontSize="11" Foreground="{StaticResource Faint}"
                                    TextTrimming="CharacterEllipsis" Margin="0,0,0,16"/>
-                        <Grid Width="150" Height="150" HorizontalAlignment="Center" Margin="0,0,0,16">
-                            <ctl:RingGauge x:Name="MemRing" Stroke="{StaticResource Ram}" Max="100" Effect="{StaticResource GlowRam}"/>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="MemLoadNum" Style="{StaticResource BigNum}" Text="--"/>
-                                <TextBlock Text="%" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                <TextBlock Text="RAM 占用" FontSize="10.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=star auto}"/>
+                                <ColumnDefinition Width="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideLen}, ConverterParameter=zero star}"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid Width="150" Height="150" Style="{StaticResource RingWide}">
+                                <ctl:RingGauge x:Name="MemRing" Stroke="{StaticResource Ram}" Max="100" Effect="{StaticResource GlowRam}"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="MemLoadNum" Style="{StaticResource BigNum}" Text="--"/>
+                                    <TextBlock Text="%" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="RAM 占用" FontSize="10.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Style="{StaticResource DetailWide}">
+                                <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="已用 / 总量" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="MemUsedText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Ram}"/>
+                                </Grid>
+                                <ProgressBar x:Name="MemLoadBar" Style="{StaticResource Bar}" Foreground="{StaticResource Ram}" Margin="0,0,0,9"/>
+                                <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="频率" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="MemClockText" Grid.Column="1" Style="{StaticResource Value}"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="可用内存" Style="{StaticResource Label}"/>
+                                    <TextBlock x:Name="MemFreeText" Grid.Column="1" Style="{StaticResource Value}"/>
+                                </Grid>
+                                <ProgressBar x:Name="MemFreeBar" Style="{StaticResource Bar}" Foreground="{StaticResource Ram}"/>
                             </StackPanel>
                         </Grid>
-                        <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="已用 / 总量" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="MemUsedText" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Ram}"/>
-                        </Grid>
-                        <ProgressBar x:Name="MemLoadBar" Style="{StaticResource Bar}" Foreground="{StaticResource Ram}" Margin="0,0,0,9"/>
-                        <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="频率" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="MemClockText" Grid.Column="1" Style="{StaticResource Value}"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="可用内存" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="MemFreeText" Grid.Column="1" Style="{StaticResource Value}"/>
-                        </Grid>
-                        <ProgressBar x:Name="MemFreeBar" Style="{StaticResource Bar}" Foreground="{StaticResource Ram}"/>
                     </StackPanel>
                 </Grid>
             </Border>

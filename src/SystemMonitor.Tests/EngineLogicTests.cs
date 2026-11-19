@@ -72,7 +72,20 @@ public class EngineLogicTests
         var st = CallHelpProvider.For(EngineKind.Strata, "qwen36");
         Assert.Contains(st, s => s.Body == "http://127.0.0.1:8080/v1");
         Assert.Contains(st, s => s.Body.Contains("ANTHROPIC_BASE_URL=http://127.0.0.1:8080"));
-        Assert.Contains(st, s => s.Body == "strata connect opencode");
+        Assert.Contains(st, s => s.Body == "strata connect opencode --write --yes");
+    }
+
+    [Fact]
+    public void CallHelp_Gui_Client_Needs_V1_Base()
+    {
+        // 图形客户端按「地址+/models」取列表：必须给 /v1 基址，否则根地址 404
+        var ol = CallHelpProvider.For(EngineKind.Ollama, "qwen3.5:9b");
+        var gui = ol.First(s => s.Title.Contains("Cherry Studio"));
+        Assert.Contains("http://127.0.0.1:11434/v1", gui.Body);
+        Assert.Contains("404", gui.Body);
+        Assert.Contains("qwen3.5:9b", gui.Body);
+        var st = CallHelpProvider.For(EngineKind.Strata, "qwen36");
+        Assert.Contains(st, s => s.Title.Contains("Cherry Studio") && s.Body.Contains("http://127.0.0.1:8080/v1"));
     }
 
     [Fact]
@@ -84,6 +97,65 @@ public class EngineLogicTests
         var real = new StrataServeMetrics(35, 0, 35, 885, 39.5, 700, 25256, 27.7);
         Assert.True(real.GenStable);
         Assert.True(real.PromptStable);
+    }
+
+    [Fact]
+    public void Context_Cells_And_Pct()
+    {
+        Assert.Equal(131072, StrataLogParser.TryParseContextCells("strata-q36: context 131072 cells, prompt chunk 2048, MTP block loaded, 2.04 GiB of VRAM free"));
+        Assert.Null(StrataLogParser.TryParseContextCells("strata serve: session 0: prompt 35 tokens"));
+        var m = new StrataServeMetrics(35, 0, 35, 885, 39.5, 700, 25256, 27.7);
+        Assert.Equal(0.6, StrataLogParser.ContextPct(m, 131072)!.Value, 1);
+        Assert.Null(StrataLogParser.ContextPct(null, 131072));
+        Assert.Null(StrataLogParser.ContextPct(m, null));
+    }
+
+    [Fact]
+    public void X99HtmlParser_Parses_Real_Anchors()
+    {
+        const string html = """
+        <div class="hd"><div class="h">mello</div><div class="m">11:45:54 ｜ 已运行 4 小时 3 分 ｜ 5s 刷新</div></div>
+        <div class="alert"><div class="t">告警 1 条</div><div>· Swap 已用 2917 MiB，内存吃紧了</div></div>
+        <div class="card"><div class="k">CPU 占用</div><div class="v">52%</div><div class="s">19.90 / 14.86 / 9.55 ｜ 36 核</div></div>
+        <div class="card"><div class="k">内存</div><div class="v">69%</div><div class="s">83.8 / 121.4 GiB ｜ Swap 2.85 GiB</div></div>
+        <div class="card"><div class="k">磁盘 · 模型盘</div><div class="v">11% <span class="vs">已用</span></div><div class="s">可用 811 / 916 GiB ｜ /mnt/models</div></div>
+        <div class="card"><div class="k">GPU 0 ｜ Tesla PG500-216</div><div class="v">99% <span class="vs">利用率</span></div><div class="s">显存 30643/32768 MiB · 74°C · 156.3 W · 风扇 —</div></div>
+        <div class="row"><span>qwen35b<span class="sd">35B 聊天模型</span></span><span><span class="m" style="color:#8b949e">:8080</span> <span class="up">在线</span></span></div>
+        <div class="dksum">共 18 个，运行中 18 个，全部正常</div>
+        <div class="row dkg"><span>Dify（docker 项目）</span><span class="up">15 个</span></div>
+        <div class="row"><span>comfyui</span><span class="up">Up 4 hours (healthy)</span></div>
+        <div class="card"><div class="s" style="margin-top:0">Xid 0 ｜ OOM 0</div></div>
+        """;
+        var s = X99HtmlParser.Parse(html);
+        Assert.True(s.Online);
+        Assert.Equal("mello", s.Host);
+        Assert.Equal("4 小时 3 分", s.Uptime);
+        Assert.Single(s.Alerts);
+        Assert.Equal(52, s.CpuPct);
+        Assert.Equal("36 核", s.CpuCores);
+        Assert.Equal(69, s.MemPct);
+        Assert.Equal("2.85 GiB", s.Swap);
+        Assert.Single(s.Disks);
+        Assert.Equal("/mnt/models", s.Disks[0].Mount);
+        Assert.Equal(11, s.Disks[0].Pct);
+        Assert.Equal(99, s.GpuUtil);
+        Assert.Equal(93.5, s.GpuVramPct!.Value, 1);
+        Assert.Equal("74°C", s.GpuTemp);
+        Assert.Single(s.Services);
+        Assert.True(s.Services[0].Up);
+        Assert.Equal(":8080", s.Services[0].Port);
+        Assert.Single(s.DockerGroups);
+        Assert.Single(s.Containers);
+        Assert.Equal(0, s.Xid);
+        Assert.Equal(0, s.Oom);
+    }
+
+    [Fact]
+    public void X99HtmlParser_Empty_Returns_Offline()
+    {
+        var s = X99HtmlParser.Parse("");
+        Assert.False(s.Online);
+        Assert.Null(s.CpuPct);
     }
 
     [Fact]

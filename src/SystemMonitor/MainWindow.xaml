@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Width="420" Height="680" MinWidth="360" MinHeight="480"
+        Width="480" Height="680" MinWidth="480" MinHeight="480"
         Topmost="True"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource Bg}"
@@ -30,8 +30,8 @@
         </DrawingBrush>
     </Window.Resources>
 
-    <Border BorderBrush="{StaticResource Line}" BorderThickness="1">
-        <Grid>
+    <Border x:Name="FrameBorder" BorderBrush="{StaticResource Line}" BorderThickness="1" SizeChanged="Frame_SizeChanged">
+        <Grid x:Name="RootGrid" HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0,0">
             <!-- 分层氛围背景（原型 .bg：三辉光 + 44px 网格径向渐隐） -->
             <Rectangle Fill="{StaticResource Bg}"/>
             <Rectangle Width="640" Height="640" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-180,-220,0,0" Opacity="0.5">
@@ -112,9 +112,9 @@
                             </Border>
                             <TextBlock x:Name="ClockText" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource Dim}"
                                        VerticalAlignment="Center" Margin="0,0,14,0"/>
-                            <Button Style="{StaticResource Wdot}" Background="#2a3648" BorderBrush="{StaticResource Line2}" Click="Minimize_Click" Margin="0,0,7,0"/>
-                            <Ellipse Width="12" Height="12" Fill="{StaticResource Overlay}" Stroke="{StaticResource Line2}" StrokeThickness="1" Margin="0,0,7,0"/>
-                            <Button Style="{StaticResource Wdot}" Background="{StaticResource RogSoft}" BorderBrush="{StaticResource Rog}" Click="Close_Click"/>
+                            <Button Style="{StaticResource Wdot}" Background="{StaticResource OkSoft}" BorderBrush="{StaticResource Ok}" Click="Minimize_Click" Margin="0,0,7,0" ToolTip="最小化到托盘"/>
+                            <Button x:Name="MaxBtn" Style="{StaticResource Wdot}" Background="{StaticResource Overlay}" BorderBrush="{StaticResource Info}" Click="Restore_Click" Margin="0,0,7,0" ToolTip="最大化窗口"/>
+                            <Button Style="{StaticResource Wdot}" Background="{StaticResource RogSoft}" BorderBrush="{StaticResource Rog}" Click="Close_Click" ToolTip="关闭到托盘"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -147,6 +147,22 @@
                     </Button>
                 </StackPanel>
             </Border>
+            <!-- 切换确认面板（模态遮罩，点确认才执行） -->
+            <Grid x:Name="ConfirmBox" Visibility="Collapsed" Background="#CC06080c">
+                <Border Style="{StaticResource Card}" MaxWidth="340" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="22">
+                    <StackPanel>
+                        <TextBlock x:Name="ConfirmTitle" FontSize="16" FontWeight="ExtraBold" Foreground="{StaticResource Text}"/>
+                        <TextBlock x:Name="ConfirmDetail" FontSize="12" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,10,0,18"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/><ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="ConfirmCancel" Grid.Column="0" Style="{StaticResource Btn}" Content="取消" Click="ConfirmCancel_Click" Margin="0,0,6,0"/>
+                            <Button x:Name="ConfirmOk" Grid.Column="1" Style="{StaticResource BtnDanger}" Content="确认切换" Click="ConfirmOk_Click" Margin="6,0,0,0"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </Window>

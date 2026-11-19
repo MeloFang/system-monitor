@@ -8,7 +8,7 @@ namespace SystemMonitor.Views;
 
 public partial class HomePage : UserControl
 {
-    private bool _monPulse, _engPulse;
+    private bool _monPulse, _engPulse, _x99Pulse, _busyPulse;
 
     public HomePage()
     {
@@ -19,12 +19,14 @@ public partial class HomePage : UserControl
             Refresh();
             UiAnim.Enter(CardMon, 0.05);
             UiAnim.Enter(CardEng, 0.14);
+            UiAnim.Enter(CardX99, 0.23);
         };
         Unloaded += (_, _) => Hub.Tick -= Refresh;
     }
 
     private void MonitorCard_Click(object sender, RoutedEventArgs e) => Hub.Navigate("monitor");
     private void EngineCard_Click(object sender, RoutedEventArgs e) => Hub.Navigate("engine");
+    private void X99Card_Click(object sender, RoutedEventArgs e) => Hub.Navigate("x99");
 
     private void Refresh()
     {
@@ -49,13 +51,17 @@ public partial class HomePage : UserControl
         var st = Hub.Engines.Status(disp);
         var ec = (Brush)FindResource(disp == EngineKind.Ollama ? "Ollama" : "Strata");
         EngSub.Text = "ENGINE · " + EngineInfo.DisplayName(disp).ToUpperInvariant();
-        EngStatus.Text = st.Running ? "运行中" : "已停止";
-        EngStatus.Foreground = st.Running ? (Brush)FindResource("Ok") : (Brush)FindResource("Faint");
-        EngPd.Fill = st.Running ? (Brush)FindResource("Ok") : (Brush)FindResource("Faint");
-        EngStatusBd.Background = st.Running ? (Brush)FindResource("OkSoft") : (Brush)FindResource("Surface");
-        EngStatusBd.BorderBrush = st.Running ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
-        if (st.Running && !_engPulse) { UiAnim.Pulse(EngPd, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
-        if (!st.Running && _engPulse) { UiAnim.StopPulse(EngPd); _engPulse = false; }
+        var busy = Hub.Engines.IsBusy;
+        var busyStop = Hub.Engines.BusyText?.Contains("停止") == true;
+        EngStatus.Text = busy ? (busyStop ? "停止中" : "启动中") : st.Running ? "运行中" : "已停止";
+        EngStatus.Foreground = busy ? (Brush)FindResource("Warn") : st.Running ? (Brush)FindResource("Ok") : (Brush)FindResource("Faint");
+        EngPd.Fill = busy ? (Brush)FindResource("Warn") : st.Running ? (Brush)FindResource("Ok") : (Brush)FindResource("Faint");
+        EngStatusBd.Background = busy ? new SolidColorBrush(Color.FromRgb(0x24, 0x1a, 0x08)) : st.Running ? (Brush)FindResource("OkSoft") : (Brush)FindResource("Surface");
+        EngStatusBd.BorderBrush = busy ? (Brush)FindResource("Warn") : st.Running ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        if (busy && !_busyPulse) { UiAnim.Pulse(EngPd, (DropShadowEffect)FindResource("GlowWarn")); _busyPulse = true; }
+        if (!busy && _busyPulse) { UiAnim.StopPulse(EngPd); _busyPulse = false; }
+        if (!busy && st.Running && !_engPulse) { UiAnim.Pulse(EngPd, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
+        if (!busy && !st.Running && _engPulse) { UiAnim.StopPulse(EngPd); _engPulse = false; }
 
         EngModel.Text = st.Running ? EngineInfo.DisplayName(disp) + " · " + (st.Model ?? "--") : "无活跃引擎";
         var tok = disp == EngineKind.Ollama ? Hub.Metrics.OllamaTok : Hub.Metrics.StableGenTok;
@@ -66,5 +72,20 @@ public partial class HomePage : UserControl
         EngIconBd.Effect = (DropShadowEffect)FindResource(disp == EngineKind.Ollama ? "GlowOllama" : "GlowStrata");
         EngGo.Foreground = ec;
         EngGoArr.Foreground = ec;
+
+        var x = Hub.X99;
+        var xs = x.Latest;
+        bool xon = x.Online;
+        X99Status.Text = xon ? "在线" : "离线";
+        var xc = (Brush)FindResource(xon ? "Ok" : "Faint");
+        X99Status.Foreground = xc;
+        X99Pd.Fill = xc;
+        X99StatusBd.Background = (Brush)FindResource(xon ? "OkSoft" : "Surface");
+        X99StatusBd.BorderBrush = xon ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        if (xon && !_x99Pulse) { UiAnim.Pulse(X99Pd, (DropShadowEffect)FindResource("GlowOk")); _x99Pulse = true; }
+        if (!xon && _x99Pulse) { UiAnim.StopPulse(X99Pd); _x99Pulse = false; }
+        X99Cpu.Text = xs.CpuPct is null ? "--" : $"{xs.CpuPct:0}";
+        X99Gpu.Text = xs.GpuUtil is null ? "--" : $"{xs.GpuUtil:0}";
+        X99Mem.Text = xs.MemPct is null ? "--" : $"{xs.MemPct:0}";
     }
 }
