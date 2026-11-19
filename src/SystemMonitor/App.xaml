@@ -8,6 +8,7 @@
         <local:WideFlagConverter x:Key="WideFlag"/>
         <local:WideIntConverter x:Key="WideInt"/>
         <local:WideLenConverter x:Key="WideLen"/>
+        <BooleanToVisibilityConverter x:Key="BoolVis"/>
 
         <!-- 监控卡：窄=环上明细下；宽=环左明细右（同 X99 卡口径） -->
         <Style x:Key="RingWide" TargetType="Grid">

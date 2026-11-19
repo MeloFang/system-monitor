@@ -173,4 +173,36 @@ public class EngineLogicTests
         }
         finally { File.Delete(path); }
     }
+
+    private const string X99ModelsJson =
+        "{\"models\":[" +
+        "{\"name\":\"qwen35a3b\",\"port\":\"8080\",\"alias\":\"qwen35a3b\",\"context\":\"131072\",\"active\":false}," +
+        "{\"name\":\"gpt-oss-20b\",\"port\":\"8080\",\"alias\":\"gpt-oss-20b\",\"context\":\"32768\",\"active\":true}," +
+        "{\"name\":\"bge-m3\",\"port\":\"8081\",\"alias\":\"bge-m3\",\"context\":\"8192\",\"active\":false}]," +
+        "\"vram\":{\"used\":27307,\"total\":32768,\"util\":100,\"pct\":83.3}}";
+
+    [Fact]
+    public void X99ModelParser_Reads_Real_Models_Json()
+    {
+        var snap = X99ModelParser.Parse(X99ModelsJson);
+        Assert.NotNull(snap);
+        Assert.Equal(3, snap!.Models.Count);
+        Assert.Equal("gpt-oss-20b", snap.Active?.Name);
+        Assert.Equal("http://mello.local:8080/v1", snap.Active?.Endpoint);
+        Assert.Equal("131072", snap.Models[0].Context);
+        Assert.Equal(27307, snap.VramUsedMb);
+        Assert.Equal(83.3, snap.VramPct);
+    }
+
+    [Fact]
+    public void X99ModelParser_Handles_Empty_And_Switch_Results()
+    {
+        Assert.Null(X99ModelParser.Parse(""));
+        Assert.Null(X99ModelParser.Parse("{\"models\":[]}"));
+        var ok = X99ModelParser.ParseSwitch("{\"success\":true}");
+        Assert.True(ok.Success);
+        var fail = X99ModelParser.ParseSwitch("{\"success\":false,\"message\":\"端口占用\"}");
+        Assert.False(fail.Success);
+        Assert.Equal("端口占用", fail.Message);
+    }
 }

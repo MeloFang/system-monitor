@@ -25,6 +25,60 @@ public partial class X99View : UserControl
         AlertBar.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>远程模型启动：先模态确认（互斥切换会影响当前会话），再调 mello:8888 接口。</summary>
+    private async void ModelStart_Click(object sender, RoutedEventArgs e)
+    {
+        var name = (sender as Button)?.Tag as string;
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var svc = Hub.X99;
+        var active = svc.Models?.Active?.Name;
+        var detail = active is null
+            ? $"在 X99（mello）上启动模型 {name}。\n端点 {svc.Models?.Models.FirstOrDefault(m => m.Name == name)?.Endpoint ?? "--"}"
+            : $"X99 当前运行 {active}。启动 {name} 将先停止它（互斥切换，中断其现有会话）。";
+        if (!await Hub.Confirm("启动远程模型", detail)) return;
+
+        var (ok, msg) = await svc.SwitchModelAsync(name);
+        Hub.Toast(ok ? $"X99 正在加载 {name}" : $"启动失败：{msg}", ok ? "ok" : "warn", null);
+        RefreshModels();
+    }
+
+    private void RefreshModels()
+    {
+        var x = Hub.X99;
+        var m = x.Models;
+        if (m is null)
+        {
+            MModel.Text = "--";
+            MEndpoint.Text = "--";
+            MVram.Text = "--";
+            MStatus.Text = x.Online ? "无数据" : "离线";
+            MStatusBd.Background = (Brush)FindResource("Surface");
+            MStatusBd.BorderBrush = (Brush)FindResource("Line2");
+            MPd.Fill = (Brush)FindResource("Faint");
+            MStatus.Foreground = (Brush)FindResource("Faint");
+            ModelsList.ItemsSource = null;
+            return;
+        }
+
+        var active = m.Active;
+        MModel.Text = active?.Name ?? "无活跃模型";
+        MEndpoint.Text = active?.Endpoint ?? "--";
+        MVram.Text = m.VramUsedMb is null ? "--"
+            : $"{m.VramUsedMb:0}/{m.VramTotalMb:0} MB ({m.VramPct:0.0}%)";
+
+        bool busy = x.BusyModel is not null;
+        bool running = active is not null;
+        MStatus.Text = busy ? "启动中" : running ? "运行中" : "未运行";
+        var brush = (Brush)FindResource(busy ? "Warn" : running ? "Ok" : "Faint");
+        MStatus.Foreground = brush;
+        MPd.Fill = brush;
+        MStatusBd.Background = (Brush)FindResource(busy ? "Surface" : running ? "OkSoft" : "Surface");
+        MStatusBd.BorderBrush = busy ? (Brush)FindResource("Warn") : running
+            ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        MHint.Text = x.LastError ?? (busy ? $"正在启动 {x.BusyModel}…" : "");
+        ModelsList.ItemsSource = m.Models;
+    }
+
     private void Refresh()
     {
         var x = Hub.X99;
@@ -75,6 +129,8 @@ public partial class X99View : UserControl
         GpuFan.Text = s.GpuFan;
         GpuSparkVal.Text = s.GpuUtil is null ? "--" : $"{s.GpuUtil:0}%";
         GpuSpark.Values = x.HistGpu.ToArray();
+
+        RefreshModels();
 
         XidVal.Text = s.Xid is null ? "--" : $"{s.Xid}";
         OomVal.Text = s.Oom is null ? "--" : $"{s.Oom}";
