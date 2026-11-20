@@ -219,4 +219,22 @@ public class EngineLogicTests
         st.Active = true;
         Assert.True(st.Active);
     }
+
+    [Fact]
+    public void X99ModelParser_Matches_Running_Model_By_Path()
+    {
+        var snap = X99ModelParser.Parse(X99ModelsJson)!;
+        var qwen = snap.Models[0]; // qwen35a3b
+        var id = "/models/qwen35a3b/Qwen3.8-35B-A3B-Q4_K_M.gguf";
+        Assert.True(X99ModelParser.MatchesModel(id, qwen));
+
+        var huihui = new X99ModelInfo("huihui-qwen36-27b", "8083", "huihui-qwen36-27b", "131072", false);
+        Assert.True(X99ModelParser.MatchesModel(
+            "/models/huihui-qwen36-27b-abliterated/Huihui-Qwen3.6-27B-abliterated-Q5_K.gguf", huihui));
+
+        var parsed = X99ModelParser.ParseRunningModelId(
+            "{\"data\":[{\"id\":\"/models/huihui-qwen36-27b-abliterated/Huihui-Qwen3.6-27B-abliterated-Q5_K.gguf\"}]}");
+        Assert.NotNull(parsed);
+        Assert.Null(X99ModelParser.ParseRunningModelId("{\"error\":{\"message\":\"Loading model\"}}"));
+    }
 }

@@ -92,9 +92,44 @@ public sealed class X99Service : IDisposable
         {
             var json = await _http.GetStringAsync(ModelApi);
             var snap = X99ModelParser.Parse(json);
-            if (snap is not null) Models = snap;
+            if (snap is not null)
+            {
+                await ProbeRunningPortsAsync(snap);
+                Models = snap;
+            }
         }
         catch { /* 模型面板离线：保留旧列表，UI 显示 -- */ }
+    }
+
+    /// <summary>
+    /// 实测每个唯一端口的 /v1/models，把"真的在服务"的模型标为 Running。
+    /// llama list 只看 systemd 单元，手工起的进程（如 :8083）它不认——这里补上。
+    /// </summary>
+    private async Task ProbeRunningPortsAsync(X99ModelSnapshot snap)
+    {
+        var ports = snap.Models.Select(m => m.Port).Distinct().ToArray();
+        var tasks = ports.Select(async port =>
+        {
+            try
+            {
+                var json = await _http.GetStringAsync($"http://mello.local:{port}/v1/models");
+                return (Port: port, ModelId: X99ModelParser.ParseRunningModelId(json));
+            }
+            catch { return (Port: port, ModelId: (string?)null); }
+        }).ToArray();
+        var results = await Task.WhenAll(tasks);
+        foreach (var r in results)
+        {
+            if (r.ModelId is null) continue;
+            foreach (var m in snap.Models.Where(m => m.Port == r.Port))
+            {
+                if (X99ModelParser.MatchesModel(r.ModelId, m))
+                {
+                    m.Running = true;
+                    m.RunningModelId = r.ModelId;
+                }
+            }
+        }
     }
 
     /// <summary>

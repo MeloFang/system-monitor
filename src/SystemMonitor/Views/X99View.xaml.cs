@@ -81,7 +81,7 @@ public partial class X99View : UserControl
             return;
         }
 
-        var active = m.Active;
+        var active = m.Running; // 端口实测优先（手工起的进程也算）
         // 启动中优先显示目标模型，让用户明确看到"正在启哪个"。
         MModel.Text = x.BusyModel ?? active?.Name ?? "无活跃模型";
         MEndpoint.Text = (m.Models.FirstOrDefault(mm => mm.Name == (x.BusyModel ?? active?.Name))?.Endpoint) ?? "--";
