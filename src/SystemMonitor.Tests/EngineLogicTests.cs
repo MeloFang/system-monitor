@@ -205,4 +205,18 @@ public class EngineLogicTests
         Assert.False(fail.Success);
         Assert.Equal("端口占用", fail.Message);
     }
+
+    [Fact]
+    public void X99Strata_Defaults_Describe_Flash_Next()
+    {
+        var st = new X99StrataInfo();
+        Assert.Equal("Qwen3.8-Flash-Next", st.Model);
+        Assert.Equal("UD-Q4_K_XL", st.Quant);
+        Assert.Equal("http://mello.local:8080/v1", st.Endpoint);
+        Assert.False(st.Active);
+        Assert.Equal("unknown", st.State);
+        st.State = "active";
+        st.Active = true;
+        Assert.True(st.Active);
+    }
 }

@@ -30,6 +30,7 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
 - 视觉迭代包 r3–r11 与各轮反馈记录见方案 md §十二；`.gitignore` 已忽略 `release*/`，这些包不再计入未跟踪项。
 - 2026-11-12 二轮视觉对齐：WPF 与原型 `推理面板-UI示意.html` 逐字对齐（色板/氛围背景/顶栏/辉光/动效/滚动条），三视图截屏比对通过。
 - 2026-11-19：X99 远程模型引擎卡（r27）：`Core/Engines/X99ModelParser.cs` 解析 `/api/models` 与 switch 返回；`X99Service` 增 Models/BusyModel/SwitchModelAsync（UseProxy=false，失败保留旧值）；X99View 加当前模型/端点/显存/状态徽标 + 模型列表启动按钮 + 模态确认 + toast；**单测 16/16**。**最新包 release-r27/SystemMonitor.exe（自包含单文件 155MB，SHA256 3688EC40…）**，桌面 lnk 仍指 r26，切包需同步改。
+- 2026-11-20：X99 远程引擎补全（r28）：① llama 面板 4 个模型全列 + 状态/端点/显存 + 启动（修 3s 超时 bug，改 90s 长超时 + 等就绪）；② **Strata 区**：X99 已装 Strata 0.2.13.1 与 Qwen3.8-Flash-Next 125B（104GB，4 分片在 `/mnt/comfyui/strata-data/models/`），通过 `ssh mello 'systemctl --user start/stop strata-serve'` 启停（sudo 免密），状态用 is-active；③ **自动互斥**：启 Strata 先 `sudo systemctl stop llama-{active}.service`，启 llama 先停 strata-serve（共用 8080）。SSH 地址 `mello.local=192.168.10.2`，`~/.ssh/config` 已有 Host mello。单测 17/17。包 release-r28（自包含 155MB，SHA256 be4076c3…）。
 - 待主人：验收下结论（30 分钟长跑已实质满足：连续运行 15h+、188MB 稳定、7 天无新崩溃记录）。
 
 ## 怎么接手

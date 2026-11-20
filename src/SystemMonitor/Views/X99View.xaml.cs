@@ -38,7 +38,28 @@ public partial class X99View : UserControl
         if (!await Hub.Confirm("启动远程模型", detail)) return;
 
         var (ok, msg) = await svc.SwitchModelAsync(name);
-        Hub.Toast(ok ? $"X99 正在加载 {name}" : $"启动失败：{msg}", ok ? "ok" : "warn", null);
+        Hub.Toast(ok ? $"X99 · {name} 已就绪" : $"启动失败：{msg}", ok ? "ok" : "warn", null);
+        RefreshModels();
+    }
+
+    private async void StrataStart_Click(object sender, RoutedEventArgs e)
+    {
+        var st = Hub.X99.Strata;
+        var cur = Hub.X99.Models?.Active?.Name;
+        var detail = cur is null
+            ? "在 X99 启动 Strata · Qwen3.8-Flash-Next 125B（systemd strata-serve）。"
+            : $"X99 当前在跑 llama 模型 {cur}。启动 Strata 会先停掉它（两者共用 8080 端口），模型加载需数分钟。";
+        if (!await Hub.Confirm("启动远程 Strata", detail)) return;
+        var (ok, msg) = await Hub.X99.StartStrataAsync();
+        Hub.Toast(ok ? msg : $"启动失败：{msg}", ok ? "ok" : "warn", null);
+        RefreshModels();
+    }
+
+    private async void StrataStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await Hub.Confirm("停止远程 Strata", "停止 X99 的 strata-serve，释放 8080 端口。")) return;
+        var (ok, msg) = await Hub.X99.StopStrataAsync();
+        Hub.Toast(ok ? msg : $"停止失败：{msg}", ok ? "warn" : "warn", null);
         RefreshModels();
     }
 
@@ -61,14 +82,15 @@ public partial class X99View : UserControl
         }
 
         var active = m.Active;
-        MModel.Text = active?.Name ?? "无活跃模型";
-        MEndpoint.Text = active?.Endpoint ?? "--";
+        // 启动中优先显示目标模型，让用户明确看到"正在启哪个"。
+        MModel.Text = x.BusyModel ?? active?.Name ?? "无活跃模型";
+        MEndpoint.Text = (m.Models.FirstOrDefault(mm => mm.Name == (x.BusyModel ?? active?.Name))?.Endpoint) ?? "--";
         MVram.Text = m.VramUsedMb is null ? "--"
             : $"{m.VramUsedMb:0}/{m.VramTotalMb:0} MB ({m.VramPct:0.0}%)";
 
         bool busy = x.BusyModel is not null;
         bool running = active is not null;
-        MStatus.Text = busy ? "启动中" : running ? "运行中" : "未运行";
+        MStatus.Text = busy ? (x.BusyStage ?? "启动中") : running ? "运行中" : "未运行";
         var brush = (Brush)FindResource(busy ? "Warn" : running ? "Ok" : "Faint");
         MStatus.Foreground = brush;
         MPd.Fill = brush;
@@ -77,6 +99,26 @@ public partial class X99View : UserControl
             ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
         MHint.Text = x.LastError ?? (busy ? $"正在启动 {x.BusyModel}…" : "");
         ModelsList.ItemsSource = m.Models;
+
+        var st = x.Strata;
+        string state = x.StrataBusy ?? st.State;
+        SStrataStatus.Text = state switch
+        {
+            "active" => "运行中",
+            "activating" => "启动中",
+            "inactive" => "未运行",
+            "failed" => "失败",
+            _ => state,
+        };
+        SStrataStatus.Foreground = (Brush)FindResource(state switch
+        {
+            "active" => "Ok", "activating" => "Warn", "failed" => "Danger", _ => "Faint"
+        });
+        SStrataHint.Text = st.Active
+            ? $"{st.Endpoint} · 正在占用 8080"
+            : st.Installed ? "systemd 单元 strata-serve · 与 llama 共用 8080" : "远程未安装 strata-serve";
+        BtnStrataStart.IsEnabled = !st.Active && x.StrataBusy is null && st.Installed;
+        BtnStrataStop.IsEnabled = st.Active && x.StrataBusy is null;
     }
 
     private void Refresh()

@@ -168,7 +168,7 @@
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="远程模型引擎" FontSize="15" FontWeight="Bold"/>
-                                    <TextBlock Text="LLAMA · mello:8888" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
+                                    <TextBlock Text="LLAMA · mello:8888 · 远程无 Strata" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </StackPanel>
                             <Border x:Name="MStatusBd" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -226,7 +226,34 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="远程面板无停止接口；启动另一个模型会自动切换。切换需数秒加载。" FontSize="10.5" Foreground="{StaticResource Faint}" Margin="0,6,0,0"/>
+                        <TextBlock Text="llama 面板无停止接口；启动另一个会自动切换。加载需数十秒，请等状态变为运行中。" FontSize="10.5" Foreground="{StaticResource Faint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+
+                        <!-- Strata 引擎（与 llama 共用 8080，自动互斥） -->
+                        <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Background="{StaticResource Bg0}" Padding="12,10" Margin="0,12,0,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource StrataSoft}" BorderBrush="{StaticResource Strata}" BorderThickness="1" Margin="0,0,8,0">
+                                            <TextBlock Text="S" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Strata}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Strata · Qwen3.8-Flash-Next" FontSize="12.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text="125B · UD-Q4_K_XL · 104 GB · mello:8080" FontSize="10.5" Foreground="{StaticResource Faint}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBlock x:Name="SStrataStatus" Grid.Column="1" Text="未运行" FontSize="11" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="SStrataHint" Text="systemd 单元 strata-serve · 与 llama 共用 8080" FontSize="10.5" Foreground="{StaticResource Faint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button x:Name="BtnStrataStart" Content="启动" FontSize="11" Padding="10,5" Cursor="Hand" Style="{StaticResource Btn}" Foreground="{StaticResource Strata}" Click="StrataStart_Click" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnStrataStop" Content="停止" FontSize="11" Padding="10,5" Cursor="Hand" Style="{StaticResource Btn}" Foreground="{StaticResource Danger}" Click="StrataStop_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http;
 using SystemMonitor.Core.Diagnostics;
 using SystemMonitor.Core.Engines;
@@ -17,6 +18,8 @@ public sealed class X99Service : IDisposable
     public const string SwitchApi = "http://mello.local:8888/api/switch/";
 
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
+    /// <summary>切换接口实测要 8s 才返回；轮询仍 3s，切换单独用长超时。</summary>
+    private readonly HttpClient _switchHttp = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(90) };
     private readonly CancellationTokenSource _cts = new();
 
     public X99Snapshot Latest { get; private set; } = new();
@@ -27,6 +30,14 @@ public sealed class X99Service : IDisposable
     public X99ModelSnapshot? Models { get; private set; }
     /// <summary>正在启动的远程模型名；null = 空闲。UI 侧据此显示 busy 态。</summary>
     public string? BusyModel { get; private set; }
+    /// <summary>启动阶段文案：切换请求中 / 等待模型就绪（可能数十秒）。</summary>
+    public string? BusyStage { get; private set; }
+
+    /// <summary>X99 上的 Strata（Qwen3.8-Flash-Next 125B）状态；通过 ssh mello 查询 systemd 用户单元。</summary>
+    public X99StrataInfo Strata { get; private set; } = new();
+    /// <summary>Strata 正在启停中（systemd start/stop 返回快，但模型加载要几分钟）。</summary>
+    public string? StrataBusy { get; private set; }
+
     public string? LastError { get; private set; }
     public event Action? Changed;
 
@@ -70,6 +81,7 @@ public sealed class X99Service : IDisposable
             Latest = new X99Snapshot();
         }
         await PollModelsAsync();
+        PollStrata();
         Changed?.Invoke();
     }
 
@@ -94,17 +106,52 @@ public sealed class X99Service : IDisposable
         if (string.IsNullOrWhiteSpace(name) || BusyModel is not null)
             return (false, BusyModel is null ? "模型名为空" : $"正在启动 {BusyModel}");
         BusyModel = name;
+        BusyStage = "发送切换请求…";
         LastError = null;
         Changed?.Invoke();
         try
         {
-            var json = await _http.GetStringAsync(SwitchApi + Uri.EscapeDataString(name));
+            // 自动互斥：Strata 占着 8080 时先停它，再启 llama 模型。
+            if (Strata.Active)
+            {
+                BusyStage = "停止 Strata 释放 8080…";
+                Changed?.Invoke();
+                var stopped = await Task.Run(() => Ssh("systemctl --user stop strata-serve 2>/dev/null && echo ok"));
+                if (stopped != "ok") return (false, "无法停止 Strata（8080 仍被占用）");
+                PollStrata();
+                BusyStage = "发送切换请求…";
+                Changed?.Invoke();
+            }
+            // 用长超时客户端：实测 /api/switch 返回要 8s，3s 轮询客户端必然误判失败。
+            var json = await _switchHttp.GetStringAsync(SwitchApi + Uri.EscapeDataString(name));
             var (ok, msg) = X99ModelParser.ParseSwitch(json);
-            if (!ok) LastError = string.IsNullOrEmpty(msg) ? "远程启动失败" : msg;
-            // 面板切换后需数秒就绪：立即拉一次状态，UI 会随后续 5s 轮询收敛。
-            await PollModelsAsync();
-            return (ok, msg);
+            if (!ok)
+            {
+                LastError = string.IsNullOrEmpty(msg) ? "远程启动失败" : msg;
+                return (false, msg);
+            }
+
+            // 接口返回 success 时模型仍在加载（/v1/models 会回 503 Loading model）。
+            // 每 3s 拉一次 /api/models，最多等 90s，直到目标模型 active=true。
+            BusyStage = "模型加载中，等待就绪…";
+            Changed?.Invoke();
+            for (var waited = 0; waited < 90; waited += 3)
+            {
+                await Task.Delay(3000, _cts.Token);
+                await PollModelsAsync();
+                if (Models?.Active?.Name == name)
+                {
+                    BusyStage = null;
+                    Changed?.Invoke();
+                    return (true, "模型已就绪");
+                }
+            }
+            BusyStage = null;
+            LastError = "远程返回成功，但 90 秒内模型未就绪；请看 X99 日志";
+            Changed?.Invoke();
+            return (false, LastError);
         }
+        catch (OperationCanceledException) { return (false, "已取消"); }
         catch (Exception ex)
         {
             LastError = ex.Message;
@@ -113,8 +160,93 @@ public sealed class X99Service : IDisposable
         finally
         {
             BusyModel = null;
+            BusyStage = null;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// 在 X99 上执行只读查询命令（ssh mello，免密）。返回 stdout；失败返回 null。
+    /// 统一短超时，避免 SSH 卡住拖垮 UI 轮询（后台线程调用）。
+    /// </summary>
+    private static string? Ssh(string remoteCommand)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("ssh")
+            {
+                ArgumentList = { "mello", remoteCommand },
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = Process.Start(psi);
+            if (p is null) return null;
+            var outTask = p.StandardOutput.ReadToEndAsync();
+            var errTask = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(8000)) { p.Kill(); return null; }
+            var output = outTask.GetAwaiter().GetResult().Trim();
+            return p.ExitCode == 0 && output.Length > 0 ? output : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>轮询 Strata 用户单元状态（只读 is-active；不触碰正在运行的模型）。</summary>
+    private void PollStrata()
+    {
+        var state = Ssh("systemctl --user is-active strata-serve 2>/dev/null") ?? "unknown";
+        var installed = Ssh("test -f /home/mello/.config/systemd/user/strata-serve.service && echo yes") == "yes";
+        Strata = new X99StrataInfo
+        {
+            State = state,
+            Active = state == "active",
+            Installed = installed || Strata.Installed,
+        };
+    }
+
+    /// <summary>
+    /// 启动 X99 的 Strata（systemd 用户单元），并自动停掉 llama 的当前模型以释放 8080。
+    /// 返回 (成功, 消息)；只发命令，模型加载由远程 systemd 负责。
+    /// </summary>
+    public async Task<(bool Ok, string Message)> StartStrataAsync()
+    {
+        if (StrataBusy is not null) return (false, $"Strata 正在{StrataBusy}");
+        StrataBusy = "启动";
+        Changed?.Invoke();
+        try
+        {
+            // 自动互斥：停掉 llama 当前活跃模型（systemd 系统单元），释放 8080。
+            var active = Models?.Active;
+            if (active is not null)
+            {
+                var stop = await Task.Run(() => Ssh($"sudo systemctl stop llama-{active.Name}.service 2>/dev/null && echo ok"));
+                if (stop != "ok") return (false, $"无法停止 llama 模型 {active.Name}（8080 仍被占用）");
+            }
+            var start = await Task.Run(() => Ssh("systemctl --user start strata-serve 2>&1 && echo ok"));
+            if (start is null || !start.Contains("ok")) return (false, "启动 strata-serve 失败，请看 /tmp/strata-serve.log");
+            PollStrata();
+            return (true, "strata-serve 已启动，模型加载需数分钟");
+        }
+        catch (Exception ex) { return (false, ex.Message); }
+        finally { StrataBusy = null; Changed?.Invoke(); }
+    }
+
+    /// <summary>停止 X99 的 Strata（systemd 用户单元）。</summary>
+    public async Task<(bool Ok, string Message)> StopStrataAsync()
+    {
+        if (StrataBusy is not null) return (false, $"Strata 正在{StrataBusy}");
+        StrataBusy = "停止";
+        Changed?.Invoke();
+        try
+        {
+            var stop = await Task.Run(() => Ssh("systemctl --user stop strata-serve 2>&1 && echo ok"));
+            if (stop is null || !stop.Contains("ok")) return (false, "停止 strata-serve 失败");
+            PollStrata();
+            return (true, "strata-serve 已停止，8080 已释放");
+        }
+        catch (Exception ex) { return (false, ex.Message); }
+        finally { StrataBusy = null; Changed?.Invoke(); }
     }
 
     private static void Push(List<double> buf, double? v)
@@ -127,5 +259,6 @@ public sealed class X99Service : IDisposable
     {
         _cts.Cancel();
         _http.Dispose();
+        _switchHttp.Dispose();
     }
 }
