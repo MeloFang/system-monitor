@@ -185,10 +185,11 @@ public partial class MainWindow : Window
             {
                 if (_busyPulse) { UiAnim.StopPulse(EngineDot); _busyPulse = false; }
                 EngineBadgeText.Text = act is null ? "无" : EngineInfo.DisplayName(act.Value);
+                // 资源 key 用 "Strata"（色板里没有叫 llama.cpp 的资源）；显示名仍由 EngineInfo.DisplayName 给出
                 EngineBadgeText.Foreground = (Brush)FindResource(act switch
                 {
                     EngineKind.Ollama => "Ollama",
-                    EngineKind.Strata => "llama.cpp",
+                    EngineKind.Strata => "Strata",
                     _ => "Text",
                 });
                 if (act is not null && !_engPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
