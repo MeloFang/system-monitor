@@ -151,7 +151,7 @@ public partial class EngineView : UserControl
         var running = Hub.Engines.Status(EngineKind.Ollama).Running;
         var other = Hub.Engines.Status(EngineKind.Strata).Running;
         var detail = (running ? $"Ollama 已在运行，将加载 {name}。" : $"启动 Ollama 并加载 {name}。")
-            + (other ? " 先停止 Strata（释放显存）。" : "");
+            + (other ? " 先停止 llama.cpp（释放显存）。" : "");
         if (!await Hub.Confirm("一键启动 Ollama", detail)) return;
         var ok = await Hub.Engines.LoadOllamaModelAsync(name);
         Hub.Toast(ok ? $"Ollama 就绪 · 已加载 {name}" : Hub.Engines.LastError ?? "一键启动失败", ok ? "ok" : "warn", null);
@@ -163,9 +163,9 @@ public partial class EngineView : UserControl
     {
         if (FamList.SelectedItem is not string fam || QuantList.SelectedItem is not string quant || Hub.Engines.IsBusy) return;
         var running = Hub.Engines.Status(EngineKind.Strata).Running;
-        if (!await Hub.Confirm("加载 Strata 模型", $"{fam} {quant}{(running ? "（将重启 Strata）" : "")}。")) return;
+        if (!await Hub.Confirm("加载 llama.cpp 模型", $"{fam} {quant}{(running ? "（将重启 llama.cpp）" : "")}。")) return;
         var ok = await Hub.Engines.LoadStrataAsync(fam, quant);
-        Hub.Toast(ok ? $"Strata 已加载 {fam} {quant}" : Hub.Engines.LastError ?? "加载失败", ok ? "ok" : "warn", null);
+        Hub.Toast(ok ? $"llama.cpp 已加载 {fam} {quant}" : Hub.Engines.LastError ?? "加载失败", ok ? "ok" : "warn", null);
         Refresh();
     }
 
@@ -230,6 +230,17 @@ public partial class EngineView : UserControl
             if (!_busyPulse) { UiAnim.Pulse(BusyDot, (DropShadowEffect)FindResource("GlowWarn")); _busyPulse = true; }
         }
         else if (_busyPulse) { UiAnim.StopPulse(BusyDot); _busyPulse = false; }
+
+        // 上次操作结果常驻显示，不再只靠几秒就消失的 toast
+        var last = e.LastActionResult;
+        ResultBar.Visibility = last is null ? Visibility.Collapsed : Visibility.Visible;
+        if (last is not null)
+        {
+            ResultTitle.Text = $"{(last.Ok ? "✓" : "✕")} 上次操作 · {last.Engine} · {last.Model}";
+            ResultTitle.Foreground = (Brush)FindResource(last.Ok ? "Ok" : "Danger");
+            ResultDetail.Text = last.Detail;
+            ResultTime.Text = last.At.ToString("HH:mm:ss");
+        }
 
         EsDot.Fill = (Brush)FindResource(st.Running ? "Ok" : "Faint");
         if (st.Running && !_esPulse) { UiAnim.Pulse(EsDot, (DropShadowEffect)FindResource("GlowOk")); _esPulse = true; }

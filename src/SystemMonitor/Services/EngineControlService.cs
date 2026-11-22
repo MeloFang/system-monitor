@@ -16,8 +16,11 @@ public sealed class EngineControlService : IDisposable
 {
     private static readonly string LocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static readonly string OllamaExePath = Path.Combine(LocalAppData, @"Programs\Ollama\ollama.exe");
-    public static readonly string StrataCmdPath = Path.Combine(LocalAppData, @"Strata\terminal\current\bin\strata.cmd");
-    public const string StrataModelsDir = @"E:\Strata-Models\models";
+    // r30: 第二引擎从 Strata 换成 CUDA 版 llama.cpp（llama.app 装在 WindowsApps）
+    public static readonly string StrataCmdPath = Path.Combine(LocalAppData, @"Microsoft\WindowsApps\llama.exe");
+    public const string StrataModelsDir = @"E:\llama.cpp\models";
+    // llama.cpp CUDA 运行时 DLL 所在目录（llama.exe 需要它在 PATH 才能找到 cublasLt64_13.dll）
+    public const string CudaBinDir = @"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5\bin\x64";
 
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
     private readonly Func<double?> _vramUsed;
@@ -45,6 +48,20 @@ public sealed class EngineControlService : IDisposable
     public EngineKind? BusyKind { get; private set; }
     public string? LastError { get; private set; }
     public string? LastWarning { get; private set; }
+
+    /// <summary>
+    /// 上次起停/加载操作的常驻结果：成功/失败、目标模型、原因、时间。
+    /// UI 在摘要条下常驻显示，避免只靠几秒就消失的 toast。
+    /// </summary>
+    public sealed record LastAction(bool Ok, string Engine, string Model, string Detail, DateTime At);
+    public LastAction? LastActionResult { get; private set; }
+    public void SetLastAction(bool ok, EngineKind kind, string model, string detail)
+    {
+        LastActionResult = new LastAction(ok, EngineInfo.DisplayName(kind), model, detail, DateTime.Now);
+        if (!ok) LastError = detail;
+        Changed?.Invoke();
+    }
+
     public event Action? Changed;
 
     public EngineControlService(string statePath, Func<double?> vramUsed)
@@ -143,7 +160,10 @@ public sealed class EngineControlService : IDisposable
         {
             await ProbeAsync(kind);
             if (_rt[kind].Running) return true;
-            await Task.Delay(2000);
+            // 显性化：每秒更新已等待时长，让用户明确知道"还在加载、没卡死"
+            BusyText = $"等待 {EngineInfo.DisplayName(kind)} 就绪… {sw.Elapsed.TotalSeconds:0}s / {timeoutSec}s";
+            Changed?.Invoke();
+            await Task.Delay(1000);
         }
         return false;
     }
@@ -188,12 +208,13 @@ public sealed class EngineControlService : IDisposable
             }
             else
             {
-                // Strata 只认 family+quant+data-dir，裸 gguf 的 --model-path 会被引擎拒绝
-                var (fam, quant) = ResolveStrataModel(model);
-                if (fam is null) { LastError = "E:\\Strata-Models 下没有可用模型"; return false; }
-                child = Launch(StrataCmdPath,
-                    $"launch --family {fam} --model {quant} --data-dir \"E:\\Strata-Models\" --no-tui --yes --port 8080",
-                    @"E:\Strata-Models", "strata-launch.log");
+                // r30: CUDA 版 llama.cpp —— 直接吃裸 gguf，专家卸载换大上下文
+                var gguf = FindGguf(model) ?? DefaultStrataGguf();
+                if (gguf is null) { LastError = "E:\\llama.cpp\\models 下没有 .gguf 模型"; return false; }
+                var args = $"serve -m \"{gguf}\" -ngl 99 --n-cpu-moe 16 -c 65536 -fa on " +
+                           "--cache-type-k q8_0 --cache-type-v q8_0 --reasoning off --port 8085";
+                child = Launch(StrataCmdPath, args, @"E:\llama.cpp", "llamacpp-serve.log",
+                    ("PATH", CudaBinDir + ";" + Environment.GetEnvironmentVariable("PATH")));
             }
             var r = _rt[kind];
             r.Child = child; r.Since = DateTime.Now;
@@ -206,11 +227,13 @@ public sealed class EngineControlService : IDisposable
             {
                 LastError = $"{EngineInfo.DisplayName(kind)} 启动超时，详见日志目录";
                 AppLog.Error(LastError, null);
+                SetLastAction(false, kind, r.Model ?? model ?? "", LastError);
                 return false;
             }
             State.Active = kind == EngineKind.Ollama ? "ollama" : "strata";
             State.Save(_statePath);
             if (!silent) AppLog.Info($"引擎已启动: {EngineInfo.DisplayName(kind)} · {r.Model}");
+            SetLastAction(true, kind, r.Model ?? model ?? "", $"已就绪 · {EngineInfo.Endpoint(kind)}");
             return true;
         }
         catch (Exception ex)
@@ -254,7 +277,8 @@ public sealed class EngineControlService : IDisposable
             }
             else
             {
-                RunHidden(StrataCmdPath, "launch --stop", @"E:\Strata-Models");
+                // r30: llama.cpp 没有 stop 子命令，直接杀进程
+                RunHidden("taskkill.exe", "/F /IM llama.exe");
             }
         }
         catch (Exception ex) { AppLog.Warn($"停止 {kind} 首选手段失败，回退等待端口关闭", ex); }
@@ -286,28 +310,36 @@ public sealed class EngineControlService : IDisposable
 
     public static List<StrataModelInfo> ListStrataModels()
     {
+        // r30: llama.cpp 的 gguf 平铺在 models 目录（无 family-quant 子目录约定）
         var list = new List<StrataModelInfo>();
         try
         {
-            foreach (var dir in Directory.GetDirectories(StrataModelsDir))
+            foreach (var gguf in Directory.GetFiles(StrataModelsDir, "*.gguf"))
             {
-                var name = Path.GetFileName(dir);
-                var i = name.IndexOf('-');
-                if (i <= 0) continue;
-                var gguf = Directory.GetFiles(dir, "*.gguf").FirstOrDefault();
-                if (gguf is not null)
-                    list.Add(new StrataModelInfo(name[..i], name[(i + 1)..], gguf));
+                var name = Path.GetFileNameWithoutExtension(gguf);
+                // family = 去掉量化后缀的文件名；quant = 尾部量化标记（如 IQ4_XS / Q4_K_M）
+                var parts = name.Split('.');
+                var quant = parts.Length > 1 ? parts[^1] : "GGUF";
+                var family = parts.Length > 1 ? string.Join('.', parts[..^1]) : name;
+                list.Add(new StrataModelInfo(family, quant, gguf));
             }
         }
         catch { }
         return list;
     }
 
-    public static string? FindGguf(string display)
+    public static string? FindGguf(string? display)
     {
-        foreach (var m in ListStrataModels())
+        if (display is null) return null;
+        var models = ListStrataModels();
+        // 完整文件名匹配（无扩展）
+        var byFile = models.FirstOrDefault(m =>
+            string.Equals(Path.GetFileNameWithoutExtension(m.GgufPath), display, StringComparison.OrdinalIgnoreCase));
+        if (byFile is not null) return byFile.GgufPath;
+        // display 格式 "family quant"
+        foreach (var m in models)
             if (string.Equals(m.Display, display, StringComparison.OrdinalIgnoreCase)
-                || string.Equals($"{m.Family}-{m.Quant}", display, StringComparison.OrdinalIgnoreCase))
+                || string.Equals($"{m.Family} {m.Quant}", display, StringComparison.OrdinalIgnoreCase))
                 return m.GgufPath;
         return null;
     }
@@ -359,14 +391,21 @@ public sealed class EngineControlService : IDisposable
 
     public async Task<bool> LoadStrataAsync(string family, string quant)
     {
+        // r30: family/quant 现在由单个 gguf 拆出，拼回去给 FindGguf 定位
+        var display = $"{family} {quant}";
+        if (FindGguf(display) is null)
+        {
+            var alt = ListStrataModels().FirstOrDefault(m => m.Family == family);
+            if (alt is not null) { display = Path.GetFileNameWithoutExtension(alt.GgufPath); family = alt.Family; quant = alt.Quant; }
+        }
         State.StrataFamily = family; State.StrataQuant = quant; State.Save(_statePath);
         if (_rt[EngineKind.Strata].Running)
         {
-            IsBusy = true; BusyKind = EngineKind.Strata; BusyText = "重启 Strata 以加载所选模型…"; Changed?.Invoke();
+            IsBusy = true; BusyKind = EngineKind.Strata; BusyText = "重启 llama.cpp 以加载所选模型…"; Changed?.Invoke();
             try { await StopCoreAsync(EngineKind.Strata); await WaitVramReleasedAsync(); }
             finally { IsBusy = false; BusyKind = null; Changed?.Invoke(); }
         }
-        return await StartAsync(EngineKind.Strata, $"{family} {quant}");
+        return await StartAsync(EngineKind.Strata, display);
     }
 
     // ---------- 进程 ----------

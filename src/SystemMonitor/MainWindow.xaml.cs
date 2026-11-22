@@ -188,7 +188,7 @@ public partial class MainWindow : Window
                 EngineBadgeText.Foreground = (Brush)FindResource(act switch
                 {
                     EngineKind.Ollama => "Ollama",
-                    EngineKind.Strata => "Strata",
+                    EngineKind.Strata => "llama.cpp",
                     _ => "Text",
                 });
                 if (act is not null && !_engPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }

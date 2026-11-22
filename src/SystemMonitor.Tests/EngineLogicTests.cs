@@ -69,10 +69,10 @@ public class EngineLogicTests
         Assert.Contains(ol, s => s.Body == "http://127.0.0.1:11434/v1");
         Assert.All(ol.Where(s => s.Title is "curl" or "Python（openai SDK）"), s => Assert.Contains("http://127.0.0.1:11434", s.Body));
 
+        // r30: 第二引擎换成 llama.cpp（CUDA），端点走 EngineInfo 常量，不再写死 8080
         var st = CallHelpProvider.For(EngineKind.Strata, "qwen36");
-        Assert.Contains(st, s => s.Body == "http://127.0.0.1:8080/v1");
-        Assert.Contains(st, s => s.Body.Contains("ANTHROPIC_BASE_URL=http://127.0.0.1:8080"));
-        Assert.Contains(st, s => s.Body == "strata connect opencode --write --yes");
+        Assert.Contains(st, s => s.Body == EngineInfo.StrataEndpoint + "/v1");
+        Assert.All(st.Where(s => s.Title is "curl" or "Python（openai SDK）"), s => Assert.Contains(EngineInfo.StrataEndpoint, s.Body));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class EngineLogicTests
         Assert.Contains("404", gui.Body);
         Assert.Contains("qwen3.5:9b", gui.Body);
         var st = CallHelpProvider.For(EngineKind.Strata, "qwen36");
-        Assert.Contains(st, s => s.Title.Contains("Cherry Studio") && s.Body.Contains("http://127.0.0.1:8080/v1"));
+        Assert.Contains(st, s => s.Title.Contains("Cherry Studio") && s.Body.Contains(EngineInfo.StrataEndpoint + "/v1"));
     }
 
     [Fact]

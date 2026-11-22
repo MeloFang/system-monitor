@@ -24,7 +24,7 @@
                 <Button x:Name="SegStrata" Style="{StaticResource SegBtn}" Click="SegStrata_Click" Margin="0,0,8,0">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="SegStrataDot" Width="8" Height="8" Fill="{StaticResource Faint}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Strata"/>
+                        <TextBlock Text="llama.cpp"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="SwitchBtn" Style="{StaticResource Btn}" Content="切换引擎 ⇄" Click="SwitchBtn_Click" Margin="0,0,8,0"/>
@@ -32,14 +32,29 @@
             </StackPanel>
         </StackPanel>
 
-        <!-- 启动/加载进度条：琥珀呼吸点 + 实时进度文案（busy 才显示） -->
-        <Border x:Name="BusyBar" Grid.Row="1" Visibility="Collapsed" CornerRadius="12" Padding="14,10" Margin="0,0,0,14"
-                Background="#241a08" BorderBrush="{StaticResource Warn}" BorderThickness="1">
-            <StackPanel Orientation="Horizontal">
-                <Ellipse x:Name="BusyDot" Width="9" Height="9" Fill="{StaticResource Warn}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBlock x:Name="BusyLabel" Text="正在启动…" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Warn}" VerticalAlignment="Center"/>
-            </StackPanel>
-        </Border>
+        <!-- 进度条 + 上次操作结果，常驻显性化 -->
+        <StackPanel Grid.Row="1" Margin="0,0,0,14">
+            <!-- 启动/加载进度条：琥珀呼吸点 + 实时进度文案（busy 才显示） -->
+            <Border x:Name="BusyBar" Visibility="Collapsed" CornerRadius="12" Padding="14,10" Margin="0,0,0,10"
+                    Background="#241a08" BorderBrush="{StaticResource Warn}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse x:Name="BusyDot" Width="9" Height="9" Fill="{StaticResource Warn}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="BusyLabel" Text="正在启动…" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Warn}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+            <!-- 上次操作结果：模型 / 成功失败 / 原因 / 时间，常驻不消失 -->
+            <Border x:Name="ResultBar" Visibility="Collapsed" CornerRadius="12" Padding="14,10"
+                    Background="{StaticResource Surface}" BorderBrush="{StaticResource Line2}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="ResultTitle" Text="" FontSize="12.5" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ResultDetail" Text="" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ResultTime" Grid.Column="1" Text="" FontSize="10.5" Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                </Grid>
+            </Border>
+        </StackPanel>
 
         <!-- 当前引擎摘要条（原型 .eng-sum：左 4px ollama→strata 渐变） -->
         <Border Grid.Row="2" Style="{StaticResource Card}" CornerRadius="16" Padding="20,16" Margin="0,0,0,18">
@@ -125,9 +140,9 @@
                                 <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource Strata}" StrokeThickness="1.8"
                                       Data="M4 17l6-6-6-6M12 19h8"/>
                             </Border>
-                            <TextBlock Text="模型管理 · Strata" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Text="模型管理 · llama.cpp (CUDA)" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <TextBlock Text="E:\Strata-Models 落地模型 · 选 family + quant" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,12"/>
+                        <TextBlock Text="E:\llama.cpp\models 落地 GGUF · 选模型 + 量化" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,12"/>
                         <TextBlock Text="FAMILY" Style="{StaticResource KLabel}" Margin="0,0,0,6"/>
                         <ListBox x:Name="FamList" Style="{StaticResource DarkListStrata}" MaxHeight="120"
                                  SelectionChanged="FamList_SelectionChanged">
@@ -145,7 +160,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <Button x:Name="StrataLoadBtn" Style="{StaticResource BtnStrata}" Content="加载所选 (launch)"
+                        <Button x:Name="StrataLoadBtn" Style="{StaticResource BtnStrata}" Content="加载所选 (serve)"
                                 Click="StrataLoadBtn_Click" Margin="0,14,0,0"/>
                     </StackPanel>
                 </Grid>
