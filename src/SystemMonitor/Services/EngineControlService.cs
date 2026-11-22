@@ -332,6 +332,7 @@ public sealed class EngineControlService : IDisposable
     {
         if (display is null) return null;
         var models = ListStrataModels();
+        if (models.Count == 0) return null;
         // 完整文件名匹配（无扩展）
         var byFile = models.FirstOrDefault(m =>
             string.Equals(Path.GetFileNameWithoutExtension(m.GgufPath), display, StringComparison.OrdinalIgnoreCase));
@@ -341,6 +342,12 @@ public sealed class EngineControlService : IDisposable
             if (string.Equals(m.Display, display, StringComparison.OrdinalIgnoreCase)
                 || string.Equals($"{m.Family} {m.Quant}", display, StringComparison.OrdinalIgnoreCase))
                 return m.GgufPath;
+        // 兜底：display 只有 family（quant 为空/旧值）时按 family 找；
+        // 或旧状态 family 不匹配时取唯一模型，避免"有模型却加载不了"。
+        var famOnly = display.TrimEnd();
+        var byFamily = models.FirstOrDefault(m => string.Equals(m.Family, famOnly, StringComparison.OrdinalIgnoreCase));
+        if (byFamily is not null) return byFamily.GgufPath;
+        if (models.Count == 1) return models[0].GgufPath;
         return null;
     }
 
@@ -391,13 +398,20 @@ public sealed class EngineControlService : IDisposable
 
     public async Task<bool> LoadStrataAsync(string family, string quant)
     {
-        // r30: family/quant 现在由单个 gguf 拆出，拼回去给 FindGguf 定位
-        var display = $"{family} {quant}";
-        if (FindGguf(display) is null)
+        // r30: family/quant 由单个 gguf 文件名拆出；quant 为空（QUANT 未选中）时直接按 family 定位
+        var display = string.IsNullOrWhiteSpace(quant) ? family.Trim() : $"{family} {quant}";
+        var ggufPath = FindGguf(display);
+        if (ggufPath is null)
         {
-            var alt = ListStrataModels().FirstOrDefault(m => m.Family == family);
-            if (alt is not null) { display = Path.GetFileNameWithoutExtension(alt.GgufPath); family = alt.Family; quant = alt.Quant; }
+            var alt = ListStrataModels().FirstOrDefault(m => m.Family == family)
+                      ?? ListStrataModels().FirstOrDefault();
+            if (alt is not null)
+            {
+                display = Path.GetFileNameWithoutExtension(alt.GgufPath);
+                family = alt.Family; quant = alt.Quant; ggufPath = alt.GgufPath;
+            }
         }
+        if (ggufPath is null) { LastError = "E:\\llama.cpp\\models 下没有 .gguf 模型"; return false; }
         State.StrataFamily = family; State.StrataQuant = quant; State.Save(_statePath);
         if (_rt[EngineKind.Strata].Running)
         {

@@ -97,7 +97,9 @@ public partial class EngineView : UserControl
         // 本地 Strata 列表先上屏，Ollama 列表走 HTTP 后补（避免空窗）
         var families = _strataModels.Select(m => m.Family).Distinct().ToList();
         FamList.ItemsSource = families;
-        var fam = Hub.Engines.State.StrataFamily ?? families.FirstOrDefault();
+        // 状态里存的 family 可能来自旧模型（如 qwen36/UD-Q4_K_XL），不在当前列表 → 回落第一项
+        var saved = Hub.Engines.State.StrataFamily;
+        var fam = saved is not null && families.Contains(saved) ? saved : families.FirstOrDefault();
         FamList.SelectedItem = fam;
         FillQuants(fam);
 
@@ -114,7 +116,9 @@ public partial class EngineView : UserControl
     {
         var quants = _strataModels.Where(m => m.Family == family).Select(m => m.Quant).ToList();
         QuantList.ItemsSource = quants;
-        QuantList.SelectedItem = quants.Contains(Hub.Engines.State.StrataQuant) ? Hub.Engines.State.StrataQuant : quants.FirstOrDefault();
+        // 只在新列表里的旧 quant 才沿用，否则选第一项，确保按钮永远有目标
+        var saved = Hub.Engines.State.StrataQuant;
+        QuantList.SelectedItem = saved is not null && quants.Contains(saved) ? saved : quants.FirstOrDefault();
     }
 
     private void FamList_SelectionChanged(object sender, SelectionChangedEventArgs e)
