@@ -94,14 +94,13 @@ public partial class EngineView : UserControl
         _strataModels = EngineControlService.ListStrataModels();
 
         _suppressSel = true;
-        // 本地 Strata 列表先上屏，Ollama 列表走 HTTP 后补（避免空窗）
-        var families = _strataModels.Select(m => m.Family).Distinct().ToList();
-        FamList.ItemsSource = families;
-        // 状态里存的 family 可能来自旧模型（如 qwen36/UD-Q4_K_XL），不在当前列表 → 回落第一项
+        // llama.cpp：一个 gguf 就是一个模型，单列表直选（不再分 family/quant 两级）
+        StrataModelList.ItemsSource = _strataModels;
         var saved = Hub.Engines.State.StrataFamily;
-        var fam = saved is not null && families.Contains(saved) ? saved : families.FirstOrDefault();
-        FamList.SelectedItem = fam;
-        FillQuants(fam);
+        var picked = _strataModels.FirstOrDefault(m =>
+                         string.Equals(m.FileName, saved, StringComparison.OrdinalIgnoreCase))
+                     ?? _strataModels.LastOrDefault();   // 默认选最新落的模型
+        StrataModelList.SelectedItem = picked;
 
         var ollamaModels = await Hub.Engines.ListOllamaModelsAsync();
         ModelList.ItemsSource = ollamaModels;
@@ -112,19 +111,11 @@ public partial class EngineView : UserControl
         _suppressSel = false;
     }
 
-    private void FillQuants(string? family)
-    {
-        var quants = _strataModels.Where(m => m.Family == family).Select(m => m.Quant).ToList();
-        QuantList.ItemsSource = quants;
-        // 只在新列表里的旧 quant 才沿用，否则选第一项，确保按钮永远有目标
-        var saved = Hub.Engines.State.StrataQuant;
-        QuantList.SelectedItem = saved is not null && quants.Contains(saved) ? saved : quants.FirstOrDefault();
-    }
+    private StrataModelInfo? SelectedStrataModel => StrataModelList.SelectedItem as StrataModelInfo;
 
-    private void FamList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void StrataModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressSel) return;
-        FillQuants(FamList.SelectedItem as string);
+        // 单选即目标，按钮永远指向选中项；无额外联动
     }
 
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -165,11 +156,11 @@ public partial class EngineView : UserControl
 
     private async void StrataLoadBtn_Click(object sender, RoutedEventArgs e)
     {
-        if (FamList.SelectedItem is not string fam || QuantList.SelectedItem is not string quant || Hub.Engines.IsBusy) return;
+        if (SelectedStrataModel is not { } m || Hub.Engines.IsBusy) return;
         var running = Hub.Engines.Status(EngineKind.Strata).Running;
-        if (!await Hub.Confirm("加载 llama.cpp 模型", $"{fam} {quant}{(running ? "（将重启 llama.cpp）" : "")}。")) return;
-        var ok = await Hub.Engines.LoadStrataAsync(fam, quant);
-        Hub.Toast(ok ? $"llama.cpp 已加载 {fam} {quant}" : Hub.Engines.LastError ?? "加载失败", ok ? "ok" : "warn", null);
+        if (!await Hub.Confirm("加载 llama.cpp 模型", $"{m.FileName}{(running ? "（将重启 llama.cpp）" : "")}。")) return;
+        var ok = await Hub.Engines.LoadStrataAsync(m.FileName, "");
+        Hub.Toast(ok ? $"llama.cpp 已加载 {m.FileName}" : Hub.Engines.LastError ?? "加载失败", ok ? "ok" : "warn", null);
         Refresh();
     }
 

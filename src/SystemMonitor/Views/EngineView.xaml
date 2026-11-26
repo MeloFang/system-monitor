@@ -142,21 +142,22 @@
                             </Border>
                             <TextBlock Text="模型管理 · llama.cpp (CUDA)" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <TextBlock Text="E:\llama.cpp\models 落地 GGUF · 选模型 + 量化" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,12"/>
-                        <TextBlock Text="FAMILY" Style="{StaticResource KLabel}" Margin="0,0,0,6"/>
-                        <ListBox x:Name="FamList" Style="{StaticResource DarkListStrata}" MaxHeight="120"
-                                 SelectionChanged="FamList_SelectionChanged">
+                        <TextBlock Text="E:\llama.cpp\models 落地 GGUF · 一个文件就是一个模型" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,12"/>
+                        <TextBlock Text="MODELS" Style="{StaticResource KLabel}" Margin="0,0,0,6"/>
+                        <ListBox x:Name="StrataModelList" Style="{StaticResource DarkListStrata}" MaxHeight="240"
+                                 SelectionChanged="StrataModelList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="13"/>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <TextBlock Text="QUANT" Style="{StaticResource KLabel}" Margin="0,10,0,6"/>
-                        <ListBox x:Name="QuantList" Style="{StaticResource DarkListStrata}" MaxHeight="140">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="13"/>
+                                    <Grid ToolTip="{Binding GgufPath}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding FileName}" FontFamily="Consolas" FontSize="12.5"
+                                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="10.5"
+                                                   Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                                    </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

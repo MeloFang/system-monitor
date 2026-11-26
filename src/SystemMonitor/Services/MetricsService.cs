@@ -22,15 +22,22 @@ public sealed class MetricsService
     public double? OllamaTok { get; set; }
     public double? OllamaPromptTok { get; set; }
 
-    /// <summary>UI 每秒调用：尾读 Strata engine.log（增量，FileShare.ReadWrite）。</summary>
+    // llama.cpp 的 prompt 行先出现、生成行后出现，跨行拼接成一个记录
+    private (int Tok, double Tps)? _pendingPrompt;
+
+    /// <summary>UI 每秒调用：尾读 llama.cpp serve 日志（增量，FileShare.ReadWrite）。</summary>
     public void Tick()
     {
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Strata\launch");
-            var latest = Directory.Exists(dir)
-                ? new DirectoryInfo(dir).GetFiles("*.engine.log").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()
-                : null;
+            // 2026-11-23：第二引擎已从 Strata 换 llama.cpp，日志在 SystemMonitor\logs\llamacpp-serve.log
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"SystemMonitor\logs");
+            FileInfo? latest = null;
+            if (Directory.Exists(dir))
+            {
+                var fi = new FileInfo(Path.Combine(dir, "llamacpp-serve.log"));
+                if (fi.Exists) latest = fi;
+            }
             if (latest is null) return;
             if (latest.FullName != _logPath) { _logPath = latest.FullName; _offset = 0; }
             if (latest.Length < _offset) _offset = 0;
@@ -41,12 +48,16 @@ public sealed class MetricsService
             string? line;
             while ((line = reader.ReadLine()) is not null)
             {
-                if (StrataLogParser.TryParseServeLine(line) is { } m)
+                // llama.cpp：prompt eval 行先到，生成 eval 行后到，拼成一条记录
+                if (StrataLogParser.TryParseLlamaPromptEval(line) is { } p) _pendingPrompt = p;
+                if (StrataLogParser.TryParseLlamaEval(line) is { } g && _pendingPrompt is { } pp)
                 {
+                    var m = StrataLogParser.BuildLlamaMetrics(pp, g);
                     StrataLatest = m;
                     if (m.GenStable) StableGenTok = m.GenTokPerSec;
                     if (m.PromptStable) StablePromptTok = m.PromptTokPerSec;
                 }
+                if (StrataLogParser.TryParseLlamaContext(line) is { } ctx) StrataMaxContext = ctx;
                 if (StrataLogParser.TryParseContextCells(line) is { } cells) StrataMaxContext = cells;
             }
             _offset = fs.Position;

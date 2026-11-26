@@ -20,10 +20,27 @@ public sealed record EngineStatus(
     DateTime? Since,
     string? Model);
 
-/// <summary>Strata 落地模型：目录名约定 family-quant，如 qwen36-UD-Q4_K_XL。</summary>
+/// <summary>llama.cpp 落地模型：models 目录下一个 .gguf 就是一个模型。</summary>
 public sealed record StrataModelInfo(string Family, string Quant, string GgufPath)
 {
     public string Display => $"{Family} {Quant}";
+
+    /// <summary>列表显示用：完整文件名（去掉 .gguf），避免 family/quant 两段拼起来被截断。</summary>
+    public string FileName => System.IO.Path.GetFileNameWithoutExtension(GgufPath);
+
+    /// <summary>右侧体积标签，读不到就留空（不抛异常）。</summary>
+    public string SizeText
+    {
+        get
+        {
+            try
+            {
+                var gb = new System.IO.FileInfo(GgufPath).Length / 1073741824.0;
+                return $"{gb:0.0} GB";
+            }
+            catch { return ""; }
+        }
+    }
 }
 
 public sealed record OllamaModelInfo(string Name, long SizeBytes)

@@ -211,7 +211,7 @@ public sealed class EngineControlService : IDisposable
                 // r30: CUDA 版 llama.cpp —— 直接吃裸 gguf，专家卸载换大上下文
                 var gguf = FindGguf(model) ?? DefaultStrataGguf();
                 if (gguf is null) { LastError = "E:\\llama.cpp\\models 下没有 .gguf 模型"; return false; }
-                var args = $"serve -m \"{gguf}\" -ngl 99 --n-cpu-moe 16 -c 65536 -fa on " +
+                var args = $"serve -m \"{gguf}\" -ngl 99 --n-cpu-moe 16 -c 131072 -fa on " +
                            "--cache-type-k q8_0 --cache-type-v q8_0 --reasoning off --port 8085";
                 child = Launch(StrataCmdPath, args, @"E:\llama.cpp", "llamacpp-serve.log",
                     ("PATH", CudaBinDir + ";" + Environment.GetEnvironmentVariable("PATH")));
@@ -267,12 +267,11 @@ public sealed class EngineControlService : IDisposable
         var r = _rt[kind];
         try
         {
-            if (r.Child is { HasExited: false } c)
+            if (kind == EngineKind.Ollama)
             {
-                c.Kill(entireProcessTree: true);
-            }
-            else if (kind == EngineKind.Ollama)
-            {
+                // 关键：Ollama 桌面托盘 app.exe 会守护 serve，kill 掉 serve 后 3 秒内自动重启。
+                // 切换时必须先退守护，再杀 serve，否则互斥失效、两引擎同时占显存。
+                RunHidden("taskkill.exe", "/F /IM \"ollama app.exe\"");
                 RunHidden("taskkill.exe", "/F /IM ollama.exe");
             }
             else
@@ -280,8 +279,10 @@ public sealed class EngineControlService : IDisposable
                 // r30: llama.cpp 没有 stop 子命令，直接杀进程
                 RunHidden("taskkill.exe", "/F /IM llama.exe");
             }
+            // 程序自己起的实例兜底（若存在且还活着）
+            if (r.Child is { HasExited: false } c) c.Kill(entireProcessTree: true);
         }
-        catch (Exception ex) { AppLog.Warn($"停止 {kind} 首选手段失败，回退等待端口关闭", ex); }
+        catch (Exception ex) { AppLog.Warn($"停止 {kind} 失败，回退等待端口关闭", ex); }
 
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < 10)
