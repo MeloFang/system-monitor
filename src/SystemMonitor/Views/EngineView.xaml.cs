@@ -116,6 +116,10 @@ public partial class EngineView : UserControl
     private void StrataModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // 单选即目标，按钮永远指向选中项；无额外联动
+        // 切换后清空结果展示区
+        if (ResultTitle is not null) ResultTitle.Text = "";
+        if (ResultDetail is not null) ResultDetail.Text = "";
+        ResultBar.Visibility = Visibility.Collapsed;
     }
 
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
