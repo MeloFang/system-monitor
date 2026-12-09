@@ -115,8 +115,8 @@
                             </Border>
                             <TextBlock x:Name="ClockText" FontFamily="{StaticResource MonoFont}" FontSize="12"
                                        Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                            <Button x:Name="MinBtn" Style="{StaticResource Wdot}" Click="Minimize_Click" Margin="0,0,6,0" ToolTip="最小化到托盘"/>
-                            <Button x:Name="MaxBtn" Style="{StaticResource Wdot}" Click="Restore_Click" Margin="0,0,6,0" ToolTip="最大化窗口"/>
+                            <Button x:Name="MinBtn" Style="{StaticResource WdotMin}" Click="Minimize_Click" Margin="0,0,6,0" ToolTip="最小化到托盘"/>
+                            <Button x:Name="MaxBtn" Style="{StaticResource WdotMax}" Click="Restore_Click" Margin="0,0,6,0" ToolTip="最大化窗口"/>
                             <Button x:Name="CloseWBtn" Style="{StaticResource WdotClose}" Click="Close_Click" ToolTip="关闭到托盘"/>
                         </StackPanel>
                     </Grid>

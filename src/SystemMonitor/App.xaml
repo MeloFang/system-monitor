@@ -398,7 +398,9 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <!-- 窗口圆点：默认中性，hover 才亮（不再照抄 macOS 三色） -->
+        <!-- 窗口圆点：空心环默认即三色（绿=最小化/蓝=最大化/红=关闭），
+             环内保持透明不填充，hover 才补一层同色淡底。既保住 r40 的克制造型，
+             又让功能无需悬停即可分辨。 -->
         <Style x:Key="Wdot" TargetType="Button">
             <Setter Property="Width" Value="10"/><Setter Property="Height" Value="10"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -407,22 +409,38 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Ellipse Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1"/>
+                        <Ellipse Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1.4"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Cursor" Value="Hand"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 三个功能色变体：仅换描边色与 hover 底色 -->
+        <Style x:Key="WdotMin" TargetType="Button" BasedOn="{StaticResource Wdot}">
+            <Setter Property="BorderBrush" Value="{StaticResource Ok}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource OkSoft}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="WdotMax" TargetType="Button" BasedOn="{StaticResource Wdot}">
+            <Setter Property="BorderBrush" Value="{StaticResource Info}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{StaticResource Overlay}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource Dim}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="WdotClose" TargetType="Button" BasedOn="{StaticResource Wdot}">
+            <Setter Property="BorderBrush" Value="{StaticResource Rog}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{StaticResource RogSoft}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource Rog}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
