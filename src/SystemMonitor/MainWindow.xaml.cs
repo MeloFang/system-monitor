@@ -71,6 +71,14 @@ public partial class MainWindow : Window
             _timer.Start();
             if (_startMaximized) WindowState = WindowState.Maximized;
             _stateLoaded = true;
+            // 首帧 SizeChanged 常在 RootGrid 未完成测量前触发，会按旧尺寸算错缩放；
+            // 布局稳定后按最终尺寸重算一次，消除「拖动边框后内容才显示全」。
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (WindowState == WindowState.Minimized) return;
+                RootGrid.UpdateLayout();
+                ApplyScale(FrameBorder.ActualWidth, FrameBorder.ActualHeight);
+            }), DispatcherPriority.Loaded);
             if (!_initErrorShown && !Hub.Sensors.HardwareReady)
             {
                 _initErrorShown = true;
@@ -106,10 +114,16 @@ public partial class MainWindow : Window
 
     private const double BaseW = 480, BaseH = 680;
 
-    private void Frame_SizeChanged(object sender, SizeChangedEventArgs e)
+    /// <summary>
+    /// 按边框实际尺寸应用整页等比缩放。
+    /// 由窗口尺寸变化（SizeChanged）与首次布局完成（Loaded 后）共同调用——
+    /// 后者用于消除「拖动边框后部分内容才显示全」的首帧时序问题：
+    /// 首帧 SizeChanged 常在 RootGrid 尚未完成测量时触发，算出旧值；布局稳定后再算一次才正确。
+    /// </summary>
+    private void ApplyScale(double frameW, double frameH)
     {
         // 边框 1px×2；以 480×680 为基准等比缩放，保证放大不稀疏、缩小不溢出
-        double w = e.NewSize.Width - 2, h = e.NewSize.Height - 2;
+        double w = frameW - 2, h = frameH - 2;
         if (w < 10 || h < 10) return;
         double scale = Math.Clamp(Math.Min(w / BaseW, h / BaseH), 0.75, 2.5);
         RootGrid.Width = w / scale;
@@ -121,10 +135,14 @@ public partial class MainWindow : Window
         double dw = w / scale;
         DesignWidth = dw;
         ClockText.Visibility = dw < 760 ? Visibility.Collapsed : Visibility.Visible;
-        var chips = dw < 560 ? Visibility.Collapsed : Visibility.Visible;
+        // 胶囊与卡片的宽布局共用同一阈值，避免「顶栏已按宽显示、卡片仍挤在窄布局」的中间割裂态
+        var chips = dw < WideFlagConverter.Threshold ? Visibility.Collapsed : Visibility.Visible;
         SensorChip.Visibility = chips;
         EngineBadge.Visibility = chips;
     }
+
+    private void Frame_SizeChanged(object sender, SizeChangedEventArgs e)
+        => ApplyScale(e.NewSize.Width, e.NewSize.Height);
 
     // ---------- 导航 ----------
 

@@ -4,10 +4,15 @@ using System.Windows.Data;
 
 namespace SystemMonitor;
 
-/// <summary>设计宽度（RootGrid 布局宽，缩放前）≥720 视为宽屏。</summary>
+/// <summary>
+/// 设计宽度（RootGrid 布局宽，缩放前）≥ Threshold 视为宽屏。
+/// 620 而非 720：整页等比缩放的系数由「宽/高哪个更不够」决定，
+/// 高窄窗口（如 974×1020）设计宽度常落在 620–720 之间；阈值取 720 时
+/// 会出现「顶栏按宽显示、卡片仍按窄布局」的半宽割裂态（右侧大片留白）。
+/// </summary>
 public sealed class WideFlagConverter : IValueConverter
 {
-    public const double Threshold = 720;
+    public const double Threshold = 620;
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         => value is double d && d >= Threshold;
