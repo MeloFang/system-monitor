@@ -42,6 +42,31 @@
             </Style.Triggers>
         </Style>
 
+        <!-- 首页「模型引擎」卡主信息（模型名）：窄=独占一行；宽=左列 -->
+        <Style x:Key="EngModelWide" TargetType="StackPanel">
+            <Setter Property="Grid.Row" Value="0"/><Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/><Setter Property="Margin" Value="0,0,0,10"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
+                    <Setter Property="Grid.ColumnSpan" Value="1"/>
+                    <Setter Property="Margin" Value="0,0,40,0"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 首页「模型引擎」卡次信息（速度 + 端点）：窄=下一行；宽=右列 -->
+        <Style x:Key="EngStatsWide" TargetType="Grid">
+            <Setter Property="Grid.Row" Value="1"/><Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
+                    <Setter Property="Grid.Row" Value="0"/><Setter Property="Grid.Column" Value="1"/>
+                    <Setter Property="Grid.ColumnSpan" Value="1"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- 色板与原型 :root 逐字一致 -->
         <SolidColorBrush x:Key="Bg0" Color="#06080c"/>
         <SolidColorBrush x:Key="Bg" Color="#0a0e15"/>

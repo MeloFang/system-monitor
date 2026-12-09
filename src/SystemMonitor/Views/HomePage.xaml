@@ -91,22 +91,33 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <StackPanel Margin="0,0,0,10">
-                        <TextBlock Text="当前引擎·模型" Style="{StaticResource KLabel}"/>
-                        <TextBlock x:Name="EngModel" Text="--" FontFamily="Consolas" FontSize="17" FontWeight="Bold" Margin="0,2,0,0"/>
-                    </StackPanel>
+                    <!-- 主/次信息：窄=上下两行；宽=左（模型名）右（速度+端点）两列 -->
                     <Grid Margin="0,0,0,14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/><ColumnDefinition/>
+                            <ColumnDefinition/><ColumnDefinition/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,24,0">
-                            <TextBlock Text="生成速度" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="EngTok" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal"> tok/s</Run></TextBlock>
+
+                        <StackPanel Style="{StaticResource EngModelWide}">
+                            <TextBlock Text="当前引擎·模型" Style="{StaticResource KLabel}"/>
+                            <TextBlock x:Name="EngModel" Text="--" FontFamily="Consolas" FontSize="17" FontWeight="Bold" Margin="0,2,0,0"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="端点" Style="{StaticResource KLabel}"/>
-                            <TextBlock x:Name="EngUrl" Text="--" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource Cpu}" Margin="0,4,0,0"/>
-                        </StackPanel>
+
+                        <Grid Style="{StaticResource EngStatsWide}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                                <TextBlock Text="生成速度" Style="{StaticResource KLabel}"/>
+                                <TextBlock Style="{StaticResource StatNum}"><Run x:Name="EngTok" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal"> tok/s</Run></TextBlock>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="端点" Style="{StaticResource KLabel}"/>
+                                <TextBlock x:Name="EngUrl" Text="--" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource Cpu}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                     <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
                         <Grid>
