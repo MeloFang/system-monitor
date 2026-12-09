@@ -19,7 +19,7 @@ public sealed class Sparkline : FrameworkElement
         var col = (e.NewValue as SolidColorBrush)?.Color ?? Colors.White;
         el.Effect = new System.Windows.Media.Effects.DropShadowEffect
         {
-            Color = col, BlurRadius = 6, ShadowDepth = 0, Opacity = 0.7,
+            Color = col, BlurRadius = 7, ShadowDepth = 0, Opacity = 0.26,
         };
         el.InvalidateVisual();
     }

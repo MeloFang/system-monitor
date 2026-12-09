@@ -6,72 +6,72 @@
         Topmost="True"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource Bg}"
-        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontFamily="{StaticResource UiFont}"
         Foreground="{StaticResource Text}"
-        SnapsToDevicePixels="True">
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0"/>
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
-        <DrawingBrush x:Key="GridLines" TileMode="Tile" Viewport="0,0,44,44" ViewportUnits="Absolute" Viewbox="0,0,44,44" ViewboxUnits="Absolute">
+        <!-- 极淡网格：仪器面板底纹，48px 一方 -->
+        <DrawingBrush x:Key="GridLines" TileMode="Tile" Viewport="0,0,48,48" ViewportUnits="Absolute" Viewbox="0,0,48,48" ViewboxUnits="Absolute">
             <DrawingBrush.Drawing>
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
-                        <Pen Brush="#07FFFFFF" Thickness="1"/>
+                        <Pen Brush="#0AFFFFFF" Thickness="1"/>
                     </GeometryDrawing.Pen>
                     <GeometryDrawing.Geometry>
                         <GeometryGroup>
-                            <LineGeometry StartPoint="0,0.5" EndPoint="44,0.5"/>
-                            <LineGeometry StartPoint="0.5,0" EndPoint="0.5,44"/>
+                            <LineGeometry StartPoint="0,0.5" EndPoint="48,0.5"/>
+                            <LineGeometry StartPoint="0.5,0" EndPoint="0.5,48"/>
                         </GeometryGroup>
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
             </DrawingBrush.Drawing>
         </DrawingBrush>
+        <!-- 顶栏图标：1.5px 线，克制 -->
+        <Style x:Key="AmbientHalo" TargetType="Rectangle">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
     </Window.Resources>
 
     <Border x:Name="FrameBorder" BorderBrush="{StaticResource Line}" BorderThickness="1" SizeChanged="Frame_SizeChanged">
         <Grid x:Name="RootGrid" HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0,0">
-            <!-- 分层氛围背景（原型 .bg：三辉光 + 44px 网格径向渐隐） -->
+            <!-- 氛围底：一个冷色光源（左上）+ 冷色次光源（右下），同色族，不再是红/青绿/蓝三色打架 -->
             <Rectangle Fill="{StaticResource Bg}"/>
-            <Rectangle Width="640" Height="640" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-180,-220,0,0" Opacity="0.5">
+            <Rectangle Width="620" Height="620" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-200,-240,0,0" Style="{StaticResource AmbientHalo}">
                 <Rectangle.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#38FF2E4D" Offset="0"/><GradientStop Color="#00FF2E4D" Offset="0.65"/>
+                        <GradientStop Color="#2A4CC4F5" Offset="0"/><GradientStop Color="#004CC4F5" Offset="0.7"/>
                     </RadialGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>
-            <Rectangle Width="720" Height="720" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-220,-260" Opacity="0.5">
+            <Rectangle Width="700" Height="700" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-240,-280" Opacity="0.4">
                 <Rectangle.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#1F2EE6C8" Offset="0"/><GradientStop Color="#002EE6C8" Offset="0.65"/>
-                    </RadialGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <Rectangle Width="520" Height="520" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="450,-260,0,0" Opacity="0.5">
-                <Rectangle.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#1A4DA3FF" Offset="0"/><GradientStop Color="#004DA3FF" Offset="0.65"/>
+                        <GradientStop Color="#1C9DB4FF" Offset="0"/><GradientStop Color="#009DB4FF" Offset="0.7"/>
                     </RadialGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>
             <Rectangle Fill="{StaticResource GridLines}">
                 <Rectangle.OpacityMask>
-                    <RadialGradientBrush Center="0.5,0.2" GradientOrigin="0.5,0.2" RadiusX="0.85" RadiusY="0.85">
-                        <GradientStop Color="#FFFFFFFF" Offset="0"/><GradientStop Color="#00FFFFFF" Offset="0.85"/>
+                    <RadialGradientBrush Center="0.5,0.15" GradientOrigin="0.5,0.15" RadiusX="0.9" RadiusY="0.9">
+                        <GradientStop Color="#FFFFFFFF" Offset="0"/><GradientStop Color="#00FFFFFF" Offset="0.8"/>
                     </RadialGradientBrush>
                 </Rectangle.OpacityMask>
             </Rectangle>
 
-            <Grid Margin="22,0,22,18">
+            <Grid Margin="20,0,20,16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- 顶栏（原型 .topbar：磨砂渐变 + 底边线） -->
+                <!-- 顶栏 -->
                 <Border Grid.Row="0" Background="{StaticResource TopbarBg}" BorderBrush="{StaticResource Line}"
-                        BorderThickness="0,0,0,1" Padding="4,14" Margin="0,0,0,22">
+                        BorderThickness="0,0,0,1" Padding="0,13" Margin="0,0,0,20">
                     <Grid Background="Transparent" MouseLeftButtonDown="TitleBar_Drag">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -81,40 +81,43 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="BackBtn" Grid.Column="0" Style="{StaticResource BackBtn}" Content="← 首页"
-                                Visibility="Collapsed" Click="Back_Click" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                Visibility="Collapsed" Click="Back_Click" Margin="0,0,14,0" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource LogoGrad}" Effect="{StaticResource GlowRog}">
-                                <Path Width="20" Height="20" Stretch="Uniform" Stroke="#fff" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            <Border Width="30" Height="30" CornerRadius="8" Background="{StaticResource LogoGrad}">
+                                <Path Width="17" Height="17" Stretch="Uniform" Stroke="#fff" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Data="M3 12h4l2-7 4 14 2-7h6"/>
                             </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontSize="15" FontWeight="Bold">System<Run Foreground="{StaticResource Rog}">Monitor</Run></TextBlock>
-                                <TextBlock Text="INFERENCE HUB" FontSize="10.5" Foreground="{StaticResource Faint}" FontWeight="SemiBold"/>
+                            <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontSize="15" FontWeight="SemiBold">
+                                    <Run Text="System"/><Run Text="Monitor" Foreground="{StaticResource Rog}"/>
+                                </TextBlock>
+                                <TextBlock Text="INFERENCE HUB" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
                             </StackPanel>
                         </StackPanel>
-                        <TextBlock x:Name="Crumb" Grid.Column="2" FontSize="13" Foreground="{StaticResource Dim}"
+                        <TextBlock x:Name="Crumb" Grid.Column="2" FontSize="12" Foreground="{StaticResource Faint}"
                                    VerticalAlignment="Center" Margin="14,0,0,0"/>
                         <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border x:Name="SensorChip" CornerRadius="14" Padding="9,4" Margin="0,0,12,0"
-                                    Background="{StaticResource OkSoft}" BorderBrush="#2b5c40" BorderThickness="1">
+                            <!-- 状态 chip：只有圆点带色，文字中性，避免满屏彩字 -->
+                            <Border x:Name="SensorChip" CornerRadius="7" Padding="8,4" Margin="0,0,8,0"
+                                    Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="SensorPd" Width="7" Height="7" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBlock x:Name="SensorChipText" Text="采集中" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Ok}"/>
+                                    <Ellipse x:Name="SensorPd" Width="6" Height="6" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="SensorChipText" Text="采集中" FontSize="12" Foreground="{StaticResource Dim}"/>
                                 </StackPanel>
                             </Border>
-                            <Border x:Name="EngineBadge" CornerRadius="20" Padding="12,6" Margin="0,0,12,0"
-                                    Background="{StaticResource Surface}" BorderBrush="{StaticResource Line2}" BorderThickness="1">
+                            <Border x:Name="EngineBadge" CornerRadius="7" Padding="8,4" Margin="0,0,10,0"
+                                    Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="EngineDot" Width="8" Height="8" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <TextBlock Text="当前引擎" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="EngineBadgeText" Text="无" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Text}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    <Ellipse x:Name="EngineDot" Width="6" Height="6" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="引擎" FontSize="12" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="EngineBadgeText" Text="无" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="5,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="ClockText" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource Dim}"
-                                       VerticalAlignment="Center" Margin="0,0,14,0"/>
-                            <Button Style="{StaticResource Wdot}" Background="{StaticResource OkSoft}" BorderBrush="{StaticResource Ok}" Click="Minimize_Click" Margin="0,0,7,0" ToolTip="最小化到托盘"/>
-                            <Button x:Name="MaxBtn" Style="{StaticResource Wdot}" Background="{StaticResource Overlay}" BorderBrush="{StaticResource Info}" Click="Restore_Click" Margin="0,0,7,0" ToolTip="最大化窗口"/>
-                            <Button Style="{StaticResource Wdot}" Background="{StaticResource RogSoft}" BorderBrush="{StaticResource Rog}" Click="Close_Click" ToolTip="关闭到托盘"/>
+                            <TextBlock x:Name="ClockText" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                       Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button x:Name="MinBtn" Style="{StaticResource Wdot}" Click="Minimize_Click" Margin="0,0,6,0" ToolTip="最小化到托盘"/>
+                            <Button x:Name="MaxBtn" Style="{StaticResource Wdot}" Click="Restore_Click" Margin="0,0,6,0" ToolTip="最大化窗口"/>
+                            <Button x:Name="CloseWBtn" Style="{StaticResource WdotClose}" Click="Close_Click" ToolTip="关闭到托盘"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -123,23 +126,21 @@
                 <ContentControl x:Name="NavHost" Grid.Row="1"/>
             </Grid>
 
-            <!-- toast（原型 .toast） -->
+            <!-- toast -->
             <Border x:Name="ToastBox" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                    Margin="0,0,0,24" Visibility="Collapsed" Background="{StaticResource Overlay}"
-                    BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="12" Padding="18,13">
-                <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="10" Opacity="0.55"/>
-                </Border.Effect>
+                    Margin="0,0,0,20" Visibility="Collapsed" Background="{StaticResource Overlay}"
+                    BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="10" Padding="16,11">
+                <Border.Effect><StaticResource ResourceKey="ShadowFloat"/></Border.Effect>
                 <StackPanel Orientation="Horizontal">
-                    <Ellipse x:Name="ToastDot" Width="9" Height="9" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,13,0"/>
-                    <TextBlock x:Name="ToastText" FontSize="13" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
-                    <Button x:Name="ToastUndo" Content="撤销" Margin="12,0,0,0" FontSize="12" FontWeight="Bold"
-                            Foreground="{StaticResource Rog}" BorderBrush="#7a3a44" Background="{StaticResource RogSoft}"
-                            Padding="12,5" Cursor="Hand" Visibility="Collapsed" Click="ToastUndo_Click">
+                    <Ellipse x:Name="ToastDot" Width="7" Height="7" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,11,0"/>
+                    <TextBlock x:Name="ToastText" FontSize="15" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
+                    <Button x:Name="ToastUndo" Content="撤销" Margin="12,0,0,0" FontSize="12" FontWeight="SemiBold"
+                            Foreground="{StaticResource Rog}" BorderBrush="{StaticResource DangerLine}" Background="{StaticResource RogSoft}"
+                            Padding="11,4" Cursor="Hand" Visibility="Collapsed" Click="ToastUndo_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                        BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                             </ControlTemplate>
@@ -147,18 +148,20 @@
                     </Button>
                 </StackPanel>
             </Border>
-            <!-- 切换确认面板（模态遮罩，点确认才执行） -->
-            <Grid x:Name="ConfirmBox" Visibility="Collapsed" Background="#CC06080c">
-                <Border Style="{StaticResource Card}" MaxWidth="340" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="22">
+            <!-- 切换确认面板 -->
+            <Grid x:Name="ConfirmBox" Visibility="Collapsed" Background="#D9080a0e">
+                <Border Style="{StaticResource Card}" MaxWidth="330" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Padding="22" CornerRadius="16">
+                    <Border.Effect><StaticResource ResourceKey="ShadowFloat"/></Border.Effect>
                     <StackPanel>
-                        <TextBlock x:Name="ConfirmTitle" FontSize="16" FontWeight="ExtraBold" Foreground="{StaticResource Text}"/>
-                        <TextBlock x:Name="ConfirmDetail" FontSize="12" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,10,0,18"/>
+                        <TextBlock x:Name="ConfirmTitle" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                        <TextBlock x:Name="ConfirmDetail" FontSize="12" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,10,0,20" LineHeight="19"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition/><ColumnDefinition/>
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="ConfirmCancel" Grid.Column="0" Style="{StaticResource Btn}" Content="取消" Click="ConfirmCancel_Click" Margin="0,0,6,0"/>
-                            <Button x:Name="ConfirmOk" Grid.Column="1" Style="{StaticResource BtnDanger}" Content="确认切换" Click="ConfirmOk_Click" Margin="6,0,0,0"/>
+                            <Button x:Name="ConfirmCancel" Grid.Column="0" Style="{StaticResource Btn}" Content="取消" Click="ConfirmCancel_Click" Margin="0,0,5,0"/>
+                            <Button x:Name="ConfirmOk" Grid.Column="1" Style="{StaticResource BtnDanger}" Content="确认切换" Click="ConfirmOk_Click" Margin="5,0,0,0"/>
                         </Grid>
                     </StackPanel>
                 </Border>

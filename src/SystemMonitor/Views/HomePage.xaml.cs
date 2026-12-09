@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SystemMonitor.Core.Engines;
@@ -17,9 +17,9 @@ public partial class HomePage : UserControl
         {
             Hub.Tick += Refresh;
             Refresh();
-            UiAnim.Enter(CardMon, 0.05);
-            UiAnim.Enter(CardEng, 0.14);
-            UiAnim.Enter(CardX99, 0.23);
+            UiAnim.Enter(CardMon, 0.04);
+            UiAnim.Enter(CardEng, 0.10);
+            UiAnim.Enter(CardX99, 0.16);
         };
         Unloaded += (_, _) => Hub.Tick -= Refresh;
     }
@@ -28,16 +28,23 @@ public partial class HomePage : UserControl
     private void EngineCard_Click(object sender, RoutedEventArgs e) => Hub.Navigate("engine");
     private void X99Card_Click(object sender, RoutedEventArgs e) => Hub.Navigate("x99");
 
+    /// <summary>状态胶囊：默认中性底，只有「运行中/异常」才换底和描边——语义色只表状态。</summary>
+    private static void PaintChip(Border bd, bool on, bool busy)
+    {
+        bd.Background = (Brush)bd.FindResource(busy ? "WarnSoft" : on ? "OkSoft" : "Surface");
+        bd.BorderBrush = (Brush)bd.FindResource(busy ? "WarnLine" : on ? "OkLine" : "Line");
+    }
+
     private void Refresh()
     {
         var s = Hub.Latest;
+
+        // ---- 硬件监控 ----
         bool hw = Hub.Sensors.HardwareReady;
-        MonStatus.Text = hw ? "采集中" : "数据不可用";
-        var mc = (Brush)FindResource(hw ? "Ok" : "Warn");
-        MonStatus.Foreground = mc;
-        MonPd.Fill = mc;
-        MonStatusBd.Background = (Brush)FindResource(hw ? "OkSoft" : "Surface");
-        MonStatusBd.BorderBrush = hw ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        MonStatus.Text = hw ? "采集中" : "不可用";
+        MonStatus.Foreground = (Brush)FindResource(hw ? "Dim" : "Warn");
+        MonPd.Fill = (Brush)FindResource(hw ? "Ok" : "Warn");
+        PaintChip(MonStatusBd, hw, false);
         if (hw && !_monPulse) { UiAnim.Pulse(MonPd, (DropShadowEffect)FindResource("GlowOk")); _monPulse = true; }
         if (!hw && _monPulse) { UiAnim.StopPulse(MonPd); _monPulse = false; }
 
@@ -46,18 +53,18 @@ public partial class HomePage : UserControl
         HwGpuLoad.Text = s.GpuLoad is null ? "--" : $"{s.GpuLoad:0}";
         HwCpuTemp.Text = s.CpuTemp is null ? "--" : $"{s.CpuTemp:0}";
 
+        // ---- 模型引擎 ----
         var act = Hub.Engines.Active;
         var disp = act ?? EngineKind.Ollama;
         var st = Hub.Engines.Status(disp);
         var ec = (Brush)FindResource(disp == EngineKind.Ollama ? "Ollama" : "Strata");
-        EngSub.Text = "ENGINE · " + EngineInfo.DisplayName(disp).ToUpperInvariant();
+        EngSub.Text = EngineInfo.DisplayName(disp).ToUpperInvariant() + " 引擎";
         var busy = Hub.Engines.IsBusy;
         var busyStop = Hub.Engines.BusyText?.Contains("停止") == true;
         EngStatus.Text = busy ? (busyStop ? "停止中" : "启动中") : st.Running ? "运行中" : "已停止";
-        EngStatus.Foreground = busy ? (Brush)FindResource("Warn") : st.Running ? (Brush)FindResource("Ok") : (Brush)FindResource("Faint");
-        EngPd.Fill = busy ? (Brush)FindResource("Warn") : st.Running ? (Brush)FindResource("Ok") : (Brush)FindResource("Faint");
-        EngStatusBd.Background = busy ? new SolidColorBrush(Color.FromRgb(0x24, 0x1a, 0x08)) : st.Running ? (Brush)FindResource("OkSoft") : (Brush)FindResource("Surface");
-        EngStatusBd.BorderBrush = busy ? (Brush)FindResource("Warn") : st.Running ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        EngStatus.Foreground = (Brush)FindResource(busy ? "Warn" : st.Running ? "Dim" : "Faint");
+        EngPd.Fill = (Brush)FindResource(busy ? "Warn" : st.Running ? "Ok" : "Faint");
+        PaintChip(EngStatusBd, st.Running && !busy, busy);
         if (busy && !_busyPulse) { UiAnim.Pulse(EngPd, (DropShadowEffect)FindResource("GlowWarn")); _busyPulse = true; }
         if (!busy && _busyPulse) { UiAnim.StopPulse(EngPd); _busyPulse = false; }
         if (!busy && st.Running && !_engPulse) { UiAnim.Pulse(EngPd, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
@@ -69,19 +76,17 @@ public partial class HomePage : UserControl
         EngUrl.Text = EngineInfo.Endpoint(disp);
         EngIconBd.BorderBrush = ec;
         EngIconBd.Background = (Brush)FindResource(disp == EngineKind.Ollama ? "OllamaSoft" : "StrataSoft");
-        EngIconBd.Effect = (DropShadowEffect)FindResource(disp == EngineKind.Ollama ? "GlowOllama" : "GlowStrata");
         EngGo.Foreground = ec;
         EngGoArr.Foreground = ec;
 
+        // ---- 远程 X99 ----
         var x = Hub.X99;
         var xs = x.Latest;
         bool xon = x.Online;
         X99Status.Text = xon ? "在线" : "离线";
-        var xc = (Brush)FindResource(xon ? "Ok" : "Faint");
-        X99Status.Foreground = xc;
-        X99Pd.Fill = xc;
-        X99StatusBd.Background = (Brush)FindResource(xon ? "OkSoft" : "Surface");
-        X99StatusBd.BorderBrush = xon ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        X99Status.Foreground = (Brush)FindResource(xon ? "Dim" : "Faint");
+        X99Pd.Fill = (Brush)FindResource(xon ? "Ok" : "Faint");
+        PaintChip(X99StatusBd, xon, false);
         if (xon && !_x99Pulse) { UiAnim.Pulse(X99Pd, (DropShadowEffect)FindResource("GlowOk")); _x99Pulse = true; }
         if (!xon && _x99Pulse) { UiAnim.StopPulse(X99Pd); _x99Pulse = false; }
         X99Cpu.Text = xs.CpuPct is null ? "--" : $"{xs.CpuPct:0}";

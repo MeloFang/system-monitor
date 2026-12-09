@@ -8,60 +8,68 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,6,0,18">
+        <Grid Grid.Row="0" Margin="0,4,0,18">
             <StackPanel>
-                <TextBlock Style="{StaticResource H2}">X99 <Run Foreground="{StaticResource Rog}">远程监控</Run></TextBlock>
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource H2Mark}" Background="{StaticResource Strata}"/>
+                    <TextBlock Style="{StaticResource H2}">X99 远程</TextBlock>
+                </StackPanel>
                 <TextBlock x:Name="XSub" Style="{StaticResource Sub}">mello · E5-2686 v4 · 128GB · V100</TextBlock>
             </StackPanel>
-            <Border x:Name="XOnlineBd" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="14" Padding="9,4"
-                    Background="{StaticResource OkSoft}" BorderBrush="#2b5c40" BorderThickness="1">
+            <Border x:Name="XOnlineBd" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="7" Padding="8,4"
+                    Background="{StaticResource OkSoft}" BorderBrush="{StaticResource OkLine}" BorderThickness="1">
                 <StackPanel Orientation="Horizontal">
-                    <Ellipse x:Name="XOnlinePd" Width="7" Height="7" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <TextBlock x:Name="XOnlineTxt" Text="在线" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Ok}"/>
+                    <Ellipse x:Name="XOnlinePd" Width="6" Height="6" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="XOnlineTxt" Text="在线" FontSize="12" Foreground="{StaticResource Dim}"/>
                 </StackPanel>
             </Border>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
-                <Border x:Name="AlertBar" Visibility="Collapsed" Background="#2a2008" BorderBrush="#6b520f" BorderThickness="1"
-                        CornerRadius="12" Padding="14,10" Margin="0,0,0,16">
+                <Border x:Name="AlertBar" Visibility="Collapsed" Background="{StaticResource WarnSoft}" BorderBrush="{StaticResource WarnLine}" BorderThickness="1"
+                        CornerRadius="10" Padding="13,10" Margin="0,0,0,16">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition/><ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="AlertText" Text="" FontSize="12.5" Foreground="{StaticResource Warn}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="AlertText" Text="" FontSize="12" Foreground="{StaticResource Warn}" TextWrapping="Wrap" VerticalAlignment="Center" LineHeight="19"/>
                         <Button Grid.Column="1" Content="✕" FontSize="12" Foreground="{StaticResource Faint}" Background="Transparent" BorderThickness="0"
                                 Cursor="Hand" Click="AlertDismiss_Click" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
 
-                <!-- CPU -->
+                <!-- ===== CPU ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <Grid>
-                        <Border Height="3" VerticalAlignment="Top" Margin="-22,-22,-22,0" CornerRadius="18,18,0,0">
-                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#38c8f0" Offset="0"/><GradientStop Color="#0038c8f0" Offset="1"/></LinearGradientBrush></Border.Background>
-                        </Border>
+                        <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="-20,-20,0,-20"
+                                CornerRadius="14,0,0,14" Background="{StaticResource Cpu}"/>
                         <StackPanel>
-                            <TextBlock Text="CPU" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-                            <TextBlock Text="E5-2686 v4 · 18C36T" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,14"/>
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="CPU" FontSize="19" FontWeight="SemiBold"/>
+                                    <TextBlock Text="E5-2686 v4 · 18C36T" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" Background="{StaticResource Cpu}" VerticalAlignment="Center"/>
+                            </Grid>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid Width="132" Height="132" Margin="0,0,20,0">
+                                <Grid Style="{StaticResource X99Ring}">
                                     <ctl:RingGauge x:Name="CpuRing" Stroke="{StaticResource Cpu}" Max="100"/>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="CpuNum" Style="{StaticResource BigNum}" Text="--"/>
-                                        <TextBlock Text="% 占用" FontSize="11" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                        <TextBlock x:Name="CpuNum" Style="{StaticResource BigNum}" FontSize="24" Text="--"/>
+                                        <TextBlock Text="% 占用" FontSize="12" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Grid>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="负载 1/5/15m" Style="{StaticResource Label}"/><TextBlock x:Name="CpuLoad" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Cpu}"/></Grid>
-                                    <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="核心" Style="{StaticResource Label}"/><TextBlock x:Name="CpuCores" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
+                                <StackPanel Style="{StaticResource X99Detail}">
+                                    <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="负载 1/5/15m" Style="{StaticResource Label}"/><TextBlock x:Name="CpuLoad" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Cpu}"/></Grid>
+                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="核心" Style="{StaticResource Label}"/><TextBlock x:Name="CpuCores" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
                                 </StackPanel>
                             </Grid>
-                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
                                 <StackPanel>
-                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="占用 · 近 60s" FontSize="11" Foreground="{StaticResource Dim}"/><TextBlock x:Name="CpuSparkVal" Grid.Column="1" FontSize="11" FontFamily="Consolas" Foreground="{StaticResource Text}"/></Grid>
+                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="占用 · 近 60s" FontSize="12" Foreground="{StaticResource Faint}"/><TextBlock x:Name="CpuSparkVal" Grid.Column="1" FontSize="12" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Dim}"/></Grid>
                                     <ctl:Sparkline x:Name="CpuSpark" Height="40" Stroke="{StaticResource Cpu}" Min="0" Max="100"/>
                                 </StackPanel>
                             </Border>
@@ -69,32 +77,37 @@
                     </Grid>
                 </Border>
 
-                <!-- 内存 -->
+                <!-- ===== 内存 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <Grid>
-                        <Border Height="3" VerticalAlignment="Top" Margin="-22,-22,-22,0" CornerRadius="18,18,0,0">
-                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#ffb02e" Offset="0"/><GradientStop Color="#00ffb02e" Offset="1"/></LinearGradientBrush></Border.Background>
-                        </Border>
+                        <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="-20,-20,0,-20"
+                                CornerRadius="14,0,0,14" Background="{StaticResource Ram}"/>
                         <StackPanel>
-                            <TextBlock Text="内存" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-                            <TextBlock Text="128GB DDR3 RDIMM · 四通道" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,14"/>
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="内存" FontSize="19" FontWeight="SemiBold"/>
+                                    <TextBlock Text="128GB DDR3 RDIMM · 四通道" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" Background="{StaticResource Ram}" VerticalAlignment="Center"/>
+                            </Grid>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid Width="132" Height="132" Margin="0,0,20,0">
+                                <Grid Style="{StaticResource X99Ring}">
                                     <ctl:RingGauge x:Name="MemRing" Stroke="{StaticResource Ram}" Max="100"/>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="MemNum" Style="{StaticResource BigNum}" Text="--"/>
-                                        <TextBlock Text="% 占用" FontSize="11" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                        <TextBlock x:Name="MemNum" Style="{StaticResource BigNum}" FontSize="24" Text="--"/>
+                                        <TextBlock Text="% 占用" FontSize="12" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Grid>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="已用 / 总量" Style="{StaticResource Label}"/><TextBlock x:Name="MemUsedTotal" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Ram}"/></Grid>
-                                    <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Swap" Style="{StaticResource Label}"/><TextBlock x:Name="Swap" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Warn}"/></Grid>
+                                <StackPanel Style="{StaticResource X99Detail}">
+                                    <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="已用 / 总量" Style="{StaticResource Label}"/><TextBlock x:Name="MemUsedTotal" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Ram}"/></Grid>
+                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Swap" Style="{StaticResource Label}"/><TextBlock x:Name="Swap" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Warn}"/></Grid>
                                 </StackPanel>
                             </Grid>
-                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
                                 <StackPanel>
-                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="占用 · 近 60s" FontSize="11" Foreground="{StaticResource Dim}"/><TextBlock x:Name="MemSparkVal" Grid.Column="1" FontSize="11" FontFamily="Consolas" Foreground="{StaticResource Text}"/></Grid>
+                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="占用 · 近 60s" FontSize="12" Foreground="{StaticResource Faint}"/><TextBlock x:Name="MemSparkVal" Grid.Column="1" FontSize="12" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Dim}"/></Grid>
                                     <ctl:Sparkline x:Name="MemSpark" Height="40" Stroke="{StaticResource Ram}" Min="0" Max="100"/>
                                 </StackPanel>
                             </Border>
@@ -102,34 +115,37 @@
                     </Grid>
                 </Border>
 
-                <!-- GPU -->
+                <!-- ===== GPU ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <Grid>
-                        <Border Height="3" VerticalAlignment="Top" Margin="-22,-22,-22,0" CornerRadius="18,18,0,0">
-                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#8fd400" Offset="0"/><GradientStop Color="#008fd400" Offset="1"/></LinearGradientBrush></Border.Background>
-                        </Border>
+                        <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="-20,-20,0,-20"
+                                CornerRadius="14,0,0,14" Background="{StaticResource Gpu}"/>
                         <StackPanel>
-                            <TextBlock x:Name="GpuName" Text="GPU 0 · Tesla V100 32G" FontSize="14" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock x:Name="GpuName" Text="GPU 0 · Tesla V100 32G" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" Background="{StaticResource Gpu}" VerticalAlignment="Center"/>
+                            </Grid>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid Width="132" Height="132" Margin="0,0,20,0">
+                                <Grid Style="{StaticResource X99Ring}">
                                     <ctl:RingGauge x:Name="GpuRing" Stroke="{StaticResource Gpu}" Max="100"/>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="GpuNum" Style="{StaticResource BigNum}" Text="--"/>
-                                        <TextBlock Text="% 利用" FontSize="11" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                        <TextBlock x:Name="GpuNum" Style="{StaticResource BigNum}" FontSize="24" Text="--"/>
+                                        <TextBlock Text="% 利用" FontSize="12" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Grid>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="显存" Style="{StaticResource Label}"/><TextBlock x:Name="GpuVram" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Gpu}"/></Grid>
-                                    <ProgressBar x:Name="GpuVramBar" Style="{StaticResource Bar}" Foreground="{StaticResource VramGrad}" Margin="0,0,0,9"/>
-                                    <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="温度" Style="{StaticResource Label}"/><TextBlock x:Name="GpuTemp" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
-                                    <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="功耗" Style="{StaticResource Label}"/><TextBlock x:Name="GpuPower" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
+                                <StackPanel Style="{StaticResource X99Detail}">
+                                    <Grid Margin="0,0,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="显存" Style="{StaticResource Label}"/><TextBlock x:Name="GpuVram" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Gpu}"/></Grid>
+                                    <ProgressBar x:Name="GpuVramBar" Style="{StaticResource Bar}" Foreground="{StaticResource VramGrad}" Margin="0,0,0,10"/>
+                                    <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="温度" Style="{StaticResource Label}"/><TextBlock x:Name="GpuTemp" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
+                                    <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="功耗" Style="{StaticResource Label}"/><TextBlock x:Name="GpuPower" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="风扇" Style="{StaticResource Label}"/><TextBlock x:Name="GpuFan" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
                                 </StackPanel>
                             </Grid>
-                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
                                 <StackPanel>
-                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="利用率 · 近 60s" FontSize="11" Foreground="{StaticResource Dim}"/><TextBlock x:Name="GpuSparkVal" Grid.Column="1" FontSize="11" FontFamily="Consolas" Foreground="{StaticResource Text}"/></Grid>
+                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="利用率 · 近 60s" FontSize="12" Foreground="{StaticResource Faint}"/><TextBlock x:Name="GpuSparkVal" Grid.Column="1" FontSize="12" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Dim}"/></Grid>
                                     <ctl:Sparkline x:Name="GpuSpark" Height="40" Stroke="{StaticResource Gpu}" Min="0" Max="100"/>
                                 </StackPanel>
                             </Border>
@@ -137,18 +153,24 @@
                     </Grid>
                 </Border>
 
-                <!-- 磁盘 -->
+                <!-- ===== 磁盘 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="磁盘" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="挂载点" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="磁盘" FontSize="19" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" Text="挂载点" FontSize="12" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                        </Grid>
                         <ItemsControl x:Name="DisksList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="0,0,0,10">
-                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Label}" FontFamily="Consolas" FontSize="12.5"/><TextBlock Grid.Column="1" Text="{Binding Pct, StringFormat={}{0:0}%}" FontFamily="Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Info}"/></Grid>
-                                        <ProgressBar Style="{StaticResource Bar}" Foreground="{StaticResource Info}" Value="{Binding Pct, FallbackValue=0}" Margin="0,4,0,3"/>
-                                        <TextBlock Text="{Binding Cap}" FontSize="11" Foreground="{StaticResource Faint}"/>
+                                    <StackPanel Margin="0,0,0,12">
+                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Dim}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Pct, StringFormat={}{0:0}%}" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                                        </Grid>
+                                        <ProgressBar Style="{StaticResource Bar}" Foreground="{StaticResource Strata}" Value="{Binding Pct, FallbackValue=0}" Margin="0,5,0,4"/>
+                                        <TextBlock Text="{Binding Cap}" FontSize="12" Foreground="{StaticResource Faint}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -156,100 +178,104 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 远程模型引擎（X99 · llama 管理器 :8888） -->
+                <!-- ===== 远程模型引擎 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>
-                        <Grid Margin="0,0,0,14">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource OllamaSoft}"
-                                        BorderBrush="{StaticResource Ollama}" BorderThickness="1" Effect="{StaticResource GlowOllama}" Margin="0,0,11,0">
-                                    <Path Width="22" Height="22" Stretch="Uniform" Stroke="{StaticResource Ollama}" StrokeThickness="1.8"
-                                          Data="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 11a1.5 1.5 0 1 0 1.5 1.5"/>
-                                </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="远程模型引擎" FontSize="15" FontWeight="Bold"/>
-                                    <TextBlock Text="LLAMA · mello:8888 · 远程无 Strata" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
-                                </StackPanel>
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="远程模型引擎" FontSize="19" FontWeight="SemiBold"/>
+                                <TextBlock Text="llama · mello:8888" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,3,0,0"/>
                             </StackPanel>
-                            <Border x:Name="MStatusBd" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    CornerRadius="14" Padding="9,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line2}" BorderThickness="1">
+                            <Border x:Name="MStatusBd" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    CornerRadius="7" Padding="8,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="MPd" Width="7" Height="7" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBlock x:Name="MStatus" Text="未运行" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}"/>
+                                    <Ellipse x:Name="MPd" Width="6" Height="6" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="MStatus" Text="未运行" FontSize="12" Foreground="{StaticResource Faint}"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
 
-                        <StackPanel Margin="0,0,0,10">
-                            <TextBlock Text="当前模型" Style="{StaticResource KLabel}"/>
-                            <TextBlock x:Name="MModel" Text="--" FontFamily="Consolas" FontSize="16" FontWeight="Bold" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <Grid Margin="0,0,0,12">
+                        <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,12,0">
-                                <TextBlock Text="端点 · OpenAI 兼容" Style="{StaticResource KLabel}"/>
-                                <TextBlock x:Name="MEndpoint" Text="--" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Cpu}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="当前模型" Style="{StaticResource KLabel}"/>
+                                <TextBlock x:Name="MModel" Text="--" FontFamily="{StaticResource MonoFont}" FontSize="15" FontWeight="SemiBold"
+                                           Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <TextBlock Text="显存" Style="{StaticResource KLabel}"/>
-                                <TextBlock x:Name="MVram" Text="--" FontFamily="Consolas" FontSize="12.5" Foreground="{StaticResource Gpu}" Margin="0,3,0,0"/>
+                                <TextBlock x:Name="MVram" Text="--" FontFamily="{StaticResource MonoFont}" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Gpu}" Margin="0,4,0,0"/>
                             </StackPanel>
                         </Grid>
 
-                        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,11,0,0" Margin="0,0,0,8">
-                            <Grid Margin="0,0,0,7">
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="端点" Style="{StaticResource KLabel}"/>
+                            <TextBlock x:Name="MEndpoint" Grid.Column="1" Text="--" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                       Foreground="{StaticResource Cpu}" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+                        </Grid>
+
+                        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,10,0,10">
+                            <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="本地模型 · 点启动（互斥切换）" FontSize="11" Foreground="{StaticResource Dim}"/>
-                                <TextBlock x:Name="MHint" Grid.Column="1" Text="" FontSize="11" Foreground="{StaticResource Warn}"/>
+                                <TextBlock Text="本地模型 · 点启动（互斥切换）" FontSize="12" Foreground="{StaticResource Faint}"/>
+                                <TextBlock x:Name="MHint" Grid.Column="1" Text="" FontSize="12" Foreground="{StaticResource Warn}"/>
                             </Grid>
                         </Border>
                         <ItemsControl x:Name="ModelsList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,0,0,7">
+                                    <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,9,0">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,9,0">
                                             <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{StaticResource Faint}"/><Style.Triggers><DataTrigger Binding="{Binding Running}" Value="True"><Setter Property="Fill" Value="{StaticResource Ok}"/></DataTrigger></Style.Triggers></Style></Ellipse.Style>
                                         </Ellipse>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontFamily="Consolas" FontSize="12.5"/>
-                                                <TextBlock Text="运行中" FontSize="10.5" Foreground="{StaticResource Ok}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                <TextBlock Text="{Binding Name}" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
+                                                <TextBlock Text="运行中" FontSize="12" Foreground="{StaticResource Ok}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                            Visibility="{Binding Running, Converter={StaticResource BoolVis}}"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Context}" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource Faint}"/>
+                                            <TextBlock Text="{Binding Context}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Faint}"/>
                                         </StackPanel>
-                                        <Button Grid.Column="2" Content="启动" FontSize="11.5" Padding="10,5" Cursor="Hand"
-                                                Style="{StaticResource Btn}" Foreground="{StaticResource Ollama}"
-                                                Click="ModelStart_Click" Tag="{Binding Name}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="2" Content="启动" Style="{StaticResource Btn}" FontSize="12" Padding="11,5"
+                                                Foreground="{StaticResource Ollama}" Click="ModelStart_Click" Tag="{Binding Name}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="llama 面板无停止接口；启动另一个会自动切换。加载需数十秒，请等状态变为运行中。" FontSize="10.5" Foreground="{StaticResource Faint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="llama 面板无停止接口；启动另一个会自动切换。加载需数十秒。" FontSize="12" Foreground="{StaticResource Faint}"
+                                   Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="19"/>
 
-                        <!-- Strata 引擎（与 llama 共用 8080，自动互斥） -->
-                        <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Background="{StaticResource Bg0}" Padding="12,10" Margin="0,12,0,0">
+                        <!-- Strata 引擎 -->
+                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                CornerRadius="10" Padding="13,11" Margin="0,14,0,0">
                             <StackPanel>
-                                <Grid Margin="0,0,0,8">
+                                <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal">
-                                        <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource StrataSoft}" BorderBrush="{StaticResource Strata}" BorderThickness="1" Margin="0,0,8,0">
-                                            <TextBlock Text="S" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Strata}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource StrataSoft}" Margin="0,0,9,0">
+                                            <TextBlock Text="S" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Strata}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Strata · Qwen3.8-Flash-Next" FontSize="12.5" FontWeight="SemiBold"/>
-                                            <TextBlock Text="125B · UD-Q4_K_XL · 104 GB · mello:8080" FontSize="10.5" Foreground="{StaticResource Faint}"/>
+                                            <TextBlock Text="Strata · Qwen3.8-Flash-Next" FontSize="12" FontWeight="SemiBold"/>
+                                            <TextBlock Text="125B · Q4_K_XL · 104 GB · mello:8080" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </StackPanel>
-                                    <TextBlock x:Name="SStrataStatus" Grid.Column="1" Text="未运行" FontSize="11" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SStrataStatus" Grid.Column="1" Text="未运行" FontSize="12" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
                                 </Grid>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="SStrataHint" Text="systemd 单元 strata-serve · 与 llama 共用 8080" FontSize="10.5" Foreground="{StaticResource Faint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Button x:Name="BtnStrataStart" Content="启动" FontSize="11" Padding="10,5" Cursor="Hand" Style="{StaticResource Btn}" Foreground="{StaticResource Strata}" Click="StrataStart_Click" Margin="0,0,6,0"/>
-                                        <Button x:Name="BtnStrataStop" Content="停止" FontSize="11" Padding="10,5" Cursor="Hand" Style="{StaticResource Btn}" Foreground="{StaticResource Danger}" Click="StrataStop_Click"/>
+                                    <TextBlock x:Name="SStrataHint" Text="systemd 单元 strata-serve · 与 llama 共用 8080" FontSize="12"
+                                               Foreground="{StaticResource Faint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" LineHeight="18"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnStrataStart" Content="启动" Style="{StaticResource Btn}" FontSize="12" Padding="11,5"
+                                                Foreground="{StaticResource Strata}" Click="StrataStart_Click" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnStrataStop" Content="停止" Style="{StaticResource Btn}" FontSize="12" Padding="11,5"
+                                                Foreground="{StaticResource Danger}" Click="StrataStop_Click"/>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -257,21 +283,24 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 服务端口 -->
+                <!-- ===== 服务端口 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="服务端口" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="本机在跑的服务" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,10"/>
+                        <TextBlock Text="服务端口" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,12"/>
                         <ItemsControl x:Name="ServicesList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,0,0,8">
+                                    <Grid Margin="0,0,0,9">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,10,0">
                                             <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{StaticResource Faint}"/><Style.Triggers><DataTrigger Binding="{Binding Up}" Value="True"><Setter Property="Fill" Value="{StaticResource Ok}"/></DataTrigger></Style.Triggers></Style></Ellipse.Style>
                                         </Ellipse>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"/><TextBlock Text="{Binding Desc}" FontSize="11" Foreground="{StaticResource Faint}" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding Port}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontSize="15"/>
+                                            <TextBlock Text="{Binding Desc}" FontSize="12" Foreground="{StaticResource Faint}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Port}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                   Foreground="{StaticResource Dim}" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                         <TextBlock Grid.Column="3" Text="在线" FontSize="12" Foreground="{StaticResource Ok}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </DataTemplate>
@@ -280,23 +309,32 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Docker -->
+                <!-- ===== Docker ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="Docker 容器" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock x:Name="DockerSummary" Text="--" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Docker 容器" FontSize="19" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="DockerSummary" Grid.Column="1" Text="--" FontSize="12" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                        </Grid>
                         <ItemsControl x:Name="DockerGroups">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Name}" FontSize="13"/><TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="13" Foreground="{StaticResource Ok}"/></Grid>
+                                    <Grid Margin="0,0,0,7"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" FontSize="15"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Count}" FontFamily="{StaticResource MonoFont}" FontSize="15" Foreground="{StaticResource Ok}"/>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Expander Header="展开全部容器" Foreground="{StaticResource Info}" FontSize="12.5" Margin="0,6,0,0">
+                        <Expander Header="展开全部容器" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0">
                             <ItemsControl x:Name="ContainersList" Margin="0,8,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="0,0,0,5"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Name}" FontFamily="Consolas" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding Status}" FontSize="11.5" Foreground="{StaticResource Ok}"/></Grid>
+                                        <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Dim}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Status}" FontSize="12" Foreground="{StaticResource Ok}"/>
+                                        </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -304,23 +342,26 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 内核事件 -->
+                <!-- ===== 内核事件 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="内核事件" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="GPU Xid / 内存 OOM" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="内核事件" FontSize="19" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" Text="GPU Xid / 内存 OOM" FontSize="12" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
+                        </Grid>
                         <StackPanel Orientation="Horizontal">
-                            <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="10" Padding="14,7" Margin="0,0,10,0">
-                                <TextBlock FontFamily="Consolas" FontSize="12.5" Foreground="{StaticResource Dim}">Xid <Run x:Name="XidVal" Foreground="{StaticResource Ok}" Text="0"/></TextBlock>
+                            <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="13,6" Margin="0,0,8,0">
+                                <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Faint}">Xid  <Run x:Name="XidVal" Foreground="{StaticResource Ok}" Text="0"/></TextBlock>
                             </Border>
-                            <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="10" Padding="14,7">
-                                <TextBlock FontFamily="Consolas" FontSize="12.5" Foreground="{StaticResource Dim}">OOM <Run x:Name="OomVal" Foreground="{StaticResource Ok}" Text="0"/></TextBlock>
+                            <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="13,6">
+                                <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Faint}">OOM  <Run x:Name="OomVal" Foreground="{StaticResource Ok}" Text="0"/></TextBlock>
                             </Border>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <TextBlock Text="源 http://mello.local:8077/ · 5s 刷新" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,4,0,0"/>
+                <TextBlock Text="源 http://mello.local:8077/ · 5s 刷新" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

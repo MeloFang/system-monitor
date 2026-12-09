@@ -4,19 +4,37 @@
              xmlns:local="clr-namespace:SystemMonitor"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- 宽屏自适应（设计宽度 ≥720）转换器 -->
+        <!-- 宽屏自适应（设计宽度 ≥620）转换器 -->
         <local:WideFlagConverter x:Key="WideFlag"/>
         <local:WideIntConverter x:Key="WideInt"/>
         <local:WideLenConverter x:Key="WideLen"/>
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
 
-        <!-- 监控卡：窄=环上明细下；宽=环左明细右（同 X99 卡口径） -->
+        <!-- ============================================================
+             字体：正文一族 + 数据一族（两族，不混）
+             正文 Segoe UI Variable（Win11 清晰字形）→ 兜底 Segoe UI + 雅黑
+             数据 Cascadia Mono（仪表数字有骨、等宽不跳列），不用 Consolas
+             ============================================================ -->
+        <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+        <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
+
+        <!-- ============================================================
+             字号阶（全站只用这 5 档，禁止表外值）
+             12  caption  标签 / 元信息 / chip / 单位
+             15  body     正文 / 列表 / 按钮
+             19  body-lg  卡片标题 / 主值 / 指标值
+             24  h1       页面标题
+             30  display  圆环中心大数字
+             相邻档差 25% / 26.7% / 26.3% / 25%，均为可辨层级
+             ============================================================ -->
+
+        <!-- 监控卡：窄=环上明细下；宽=环左明细右 -->
         <Style x:Key="RingWide" TargetType="Grid">
             <Setter Property="Grid.Row" Value="0"/><Setter Property="Grid.Column" Value="0"/>
             <Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,0,16"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
-                    <Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="Margin" Value="0,0,26,0"/>
+                    <Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="Margin" Value="0,0,24,0"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -29,6 +47,28 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- X99 监控卡：环（窄 132 / 宽 156，向左收），与硬件监控页同节奏 -->
+        <Style x:Key="X99Ring" TargetType="Grid">
+            <Setter Property="Width" Value="132"/><Setter Property="Height" Value="132"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="Margin" Value="0,0,20,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
+                    <Setter Property="Width" Value="156"/><Setter Property="Height" Value="156"/><Setter Property="Margin" Value="0,0,24,0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- X99 明细块：窄=撑满环右剩余宽（上限 360）；宽=撑满右列，与硬件监控页一致 -->
+        <Style x:Key="X99Detail" TargetType="StackPanel">
+            <Setter Property="Grid.Column" Value="1"/><Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="MaxWidth" Value="360"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
+                    <Setter Property="MaxWidth" Value="Infinity"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- 引擎摘要条端点块：窄=独占一行；宽=第三列 -->
         <Style x:Key="SumEndWide" TargetType="StackPanel">
             <Setter Property="Grid.Row" Value="2"/><Setter Property="Grid.Column" Value="0"/>
@@ -36,7 +76,7 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
                     <Setter Property="Grid.Row" Value="1"/><Setter Property="Grid.Column" Value="2"/>
-                    <Setter Property="Grid.ColumnSpan" Value="1"/><Setter Property="Margin" Value="28,0,0,0"/>
+                    <Setter Property="Grid.ColumnSpan" Value="1"/><Setter Property="Margin" Value="24,0,0,0"/>
                     <Setter Property="VerticalAlignment" Value="Center"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -45,11 +85,11 @@
         <!-- 首页「模型引擎」卡主信息（模型名）：窄=独占一行；宽=左列 -->
         <Style x:Key="EngModelWide" TargetType="StackPanel">
             <Setter Property="Grid.Row" Value="0"/><Setter Property="Grid.Column" Value="0"/>
-            <Setter Property="Grid.ColumnSpan" Value="2"/><Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/><Setter Property="Margin" Value="0,0,0,12"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideFlag}}" Value="True">
                     <Setter Property="Grid.ColumnSpan" Value="1"/>
-                    <Setter Property="Margin" Value="0,0,40,0"/>
+                    <Setter Property="Margin" Value="0,0,32,0"/>
                     <Setter Property="VerticalAlignment" Value="Center"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -67,83 +107,117 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 色板与原型 :root 逐字一致 -->
-        <SolidColorBrush x:Key="Bg0" Color="#06080c"/>
-        <SolidColorBrush x:Key="Bg" Color="#0a0e15"/>
-        <SolidColorBrush x:Key="Surface" Color="#10161f"/>
-        <SolidColorBrush x:Key="Surface2" Color="#151d29"/>
-        <SolidColorBrush x:Key="Overlay" Color="#1b2534"/>
-        <SolidColorBrush x:Key="Line" Color="#21262f"/>
-        <SolidColorBrush x:Key="Line2" Color="#2c323a"/>
-        <SolidColorBrush x:Key="Text" Color="#e9eef5"/>
-        <SolidColorBrush x:Key="Dim" Color="#9aa7b8"/>
-        <SolidColorBrush x:Key="Faint" Color="#5d6c80"/>
-        <SolidColorBrush x:Key="Rog" Color="#ff2e4d"/>
-        <SolidColorBrush x:Key="RogSoft" Color="#2a141a"/>
-        <SolidColorBrush x:Key="Cpu" Color="#38c8f0"/>
-        <SolidColorBrush x:Key="Gpu" Color="#8fd400"/>
-        <SolidColorBrush x:Key="Ram" Color="#ffb02e"/>
-        <SolidColorBrush x:Key="Ollama" Color="#2ee6c8"/>
-        <SolidColorBrush x:Key="OllamaSoft" Color="#123c36"/>
-        <SolidColorBrush x:Key="Strata" Color="#d24bff"/>
-        <SolidColorBrush x:Key="StrataSoft" Color="#33163c"/>
-        <SolidColorBrush x:Key="Ok" Color="#3ddc84"/>
-        <SolidColorBrush x:Key="OkSoft" Color="#14251c"/>
-        <SolidColorBrush x:Key="Warn" Color="#ffb02e"/>
-        <SolidColorBrush x:Key="Danger" Color="#ff4d5e"/>
-        <SolidColorBrush x:Key="Info" Color="#4da3ff"/>
-        <SolidColorBrush x:Key="CpuLight" Color="#9be8ff"/>
-        <SolidColorBrush x:Key="Code" Color="#c9d6e6"/>
+        <!-- ============================================================
+             色板：4 类 —— 中性阶 / 数据系列色 / 语义色 / 唯一强调
+             中性阶统一冷色温（暗端补饱和，不发脏）
+             数据系列色收敛到「冷色族 + 一个暖」：青蓝 / 沉青绿 / 琥珀
+             荧光紫（#d24bff）与彩虹 6 色全部退役
+             ============================================================ -->
+        <SolidColorBrush x:Key="Bg0"      Color="#080a0e"/>
+        <SolidColorBrush x:Key="Bg"       Color="#0b0e13"/>
+        <SolidColorBrush x:Key="Surface"  Color="#12161d"/>
+        <SolidColorBrush x:Key="Surface2" Color="#171c25"/>
+        <SolidColorBrush x:Key="Overlay"  Color="#1d232c"/>
+        <SolidColorBrush x:Key="Line"     Color="#242b35"/>
+        <SolidColorBrush x:Key="Line2"    Color="#333c48"/>
 
-        <LinearGradientBrush x:Key="CardBg" StartPoint="0,0" EndPoint="0.34,1">
-            <GradientStop Color="#10161f" Offset="0"/><GradientStop Color="#151d29" Offset="1"/>
+        <!-- 文本 3 档（深 / 中灰 / 浅灰），第 4 个一定是误加的 -->
+        <SolidColorBrush x:Key="Text"  Color="#e8ecf2"/>
+        <SolidColorBrush x:Key="Dim"   Color="#94a0ae"/>
+        <SolidColorBrush x:Key="Faint" Color="#717d8b"/>
+
+        <!-- 数据系列色：三档明度分明，不用彩虹 -->
+        <SolidColorBrush x:Key="Cpu" Color="#4cc4f5"/>
+        <SolidColorBrush x:Key="Gpu" Color="#38a887"/>
+        <SolidColorBrush x:Key="Ram" Color="#f5b544"/>
+
+        <!-- 品牌（ROG 红）：降饱和，只在小面积出现 -->
+        <SolidColorBrush x:Key="Rog"     Color="#f0475c"/>
+        <SolidColorBrush x:Key="RogSoft" Color="#2a1519"/>
+
+        <!-- 引擎色：Ollama 走主强调青蓝，Strata 走低饱和淡靛（不再荧光紫） -->
+        <SolidColorBrush x:Key="Ollama"     Color="#4cc4f5"/>
+        <SolidColorBrush x:Key="OllamaSoft" Color="#0f2a33"/>
+        <SolidColorBrush x:Key="Strata"     Color="#9db4ff"/>
+        <SolidColorBrush x:Key="StrataSoft" Color="#1b2136"/>
+
+        <!-- 语义色：只表状态 -->
+        <SolidColorBrush x:Key="Ok"      Color="#5ce09a"/>
+        <SolidColorBrush x:Key="OkSoft"  Color="#0f2a1e"/>
+        <SolidColorBrush x:Key="OkLine"  Color="#1f4a34"/>
+        <SolidColorBrush x:Key="Warn"     Color="#f5b544"/>
+        <SolidColorBrush x:Key="WarnSoft" Color="#2a2110"/>
+        <SolidColorBrush x:Key="WarnLine" Color="#4a3a18"/>
+        <SolidColorBrush x:Key="Danger"     Color="#f26b78"/>
+        <SolidColorBrush x:Key="DangerLine" Color="#5a2630"/>
+        <!-- Info 已并入 Cpu（同一色相不再立第二支蓝） -->
+        <SolidColorBrush x:Key="Info" Color="#4cc4f5"/>
+        <!-- 兼容旧 key：不再是独立色，跟随文本 -->
+        <SolidColorBrush x:Key="CpuLight" Color="#9ad9f8"/>
+        <SolidColorBrush x:Key="Code"     Color="#c9d6e6"/>
+
+        <!-- 卡片表面：纵向微渐变，顶部亮一档、底部沉 → 暗示光来自上方 -->
+        <LinearGradientBrush x:Key="CardBg" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#171d26" Offset="0"/><GradientStop Color="#12171f" Offset="1"/>
         </LinearGradientBrush>
+        <!-- 水位渐变：走新系列色阶（青绿→琥珀→语义红），不再用荧光黄绿 -->
         <LinearGradientBrush x:Key="VramGrad" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#8fd400" Offset="0"/><GradientStop Color="#ffb02e" Offset="0.55"/><GradientStop Color="#ff2e4d" Offset="1"/>
+            <GradientStop Color="#38a887" Offset="0"/><GradientStop Color="#f5b544" Offset="0.6"/><GradientStop Color="#f26b78" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="LogoGrad" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#ff2e4d" Offset="0"/><GradientStop Color="#7a0e22" Offset="0.5"/><GradientStop Color="#ff2e4d" Offset="1"/>
+            <GradientStop Color="#f0475c" Offset="0"/><GradientStop Color="#a82233" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="TopbarBg" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#EB0a0e15" Offset="0"/><GradientStop Color="#B80a0e15" Offset="1"/>
+            <GradientStop Color="#EB0b0e13" Offset="0"/><GradientStop Color="#B80b0e13" Offset="1"/>
         </LinearGradientBrush>
+        <!-- 摘要条左竖条：同色系微差（青蓝→淡靛），不是青绿→紫的 AI 渐变 -->
         <LinearGradientBrush x:Key="SumAccent" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#2ee6c8" Offset="0"/><GradientStop Color="#d24bff" Offset="1"/>
+            <GradientStop Color="#4cc4f5" Offset="0"/><GradientStop Color="#9db4ff" Offset="1"/>
         </LinearGradientBrush>
 
-        <!-- 系列色辉光（原型 drop-shadow / box-shadow） -->
-        <DropShadowEffect x:Key="GlowRog" Color="#ff2e4d" BlurRadius="14" ShadowDepth="0" Opacity="0.55"/>
-        <DropShadowEffect x:Key="GlowCpu" Color="#38c8f0" BlurRadius="12" ShadowDepth="0" Opacity="0.6"/>
-        <DropShadowEffect x:Key="GlowGpu" Color="#8fd400" BlurRadius="12" ShadowDepth="0" Opacity="0.6"/>
-        <DropShadowEffect x:Key="GlowRam" Color="#ffb02e" BlurRadius="12" ShadowDepth="0" Opacity="0.6"/>
-        <DropShadowEffect x:Key="GlowOllama" Color="#2ee6c8" BlurRadius="14" ShadowDepth="0" Opacity="0.6"/>
-        <DropShadowEffect x:Key="GlowStrata" Color="#d24bff" BlurRadius="14" ShadowDepth="0" Opacity="0.6"/>
-        <DropShadowEffect x:Key="GlowOk" Color="#3ddc84" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/>
-        <DropShadowEffect x:Key="GlowWarn" Color="#ffb02e" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/>
-        <DropShadowEffect x:Key="GlowInfo" Color="#4da3ff" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/>
+        <!-- ============================================================
+             辉光：全部降级。BlurRadius 12–14 / Opacity 0.55–0.8 的霓虹
+             外发光是 2021–2023 模板残影；保留为「极轻的氛围」而非「发光」
+             ============================================================ -->
+        <DropShadowEffect x:Key="GlowRog"    Color="#f0475c" BlurRadius="8"  ShadowDepth="0" Opacity="0.30"/>
+        <DropShadowEffect x:Key="GlowCpu"    Color="#4cc4f5" BlurRadius="7"  ShadowDepth="0" Opacity="0.28"/>
+        <DropShadowEffect x:Key="GlowGpu"    Color="#38a887" BlurRadius="7"  ShadowDepth="0" Opacity="0.28"/>
+        <DropShadowEffect x:Key="GlowRam"    Color="#f5b544" BlurRadius="7"  ShadowDepth="0" Opacity="0.28"/>
+        <DropShadowEffect x:Key="GlowOllama" Color="#4cc4f5" BlurRadius="7"  ShadowDepth="0" Opacity="0.28"/>
+        <DropShadowEffect x:Key="GlowStrata" Color="#9db4ff" BlurRadius="7"  ShadowDepth="0" Opacity="0.28"/>
+        <DropShadowEffect x:Key="GlowOk"     Color="#5ce09a" BlurRadius="6"  ShadowDepth="0" Opacity="0.35"/>
+        <DropShadowEffect x:Key="GlowWarn"   Color="#f5b544" BlurRadius="6"  ShadowDepth="0" Opacity="0.35"/>
+        <DropShadowEffect x:Key="GlowInfo"   Color="#4cc4f5" BlurRadius="6"  ShadowDepth="0" Opacity="0.35"/>
+        <!-- toast/模态：染色阴影，不用纯黑 -->
+        <DropShadowEffect x:Key="ShadowFloat" Color="#05070b" BlurRadius="24" ShadowDepth="8" Opacity="0.60"/>
 
+        <!-- 内层卡：1px 亮边 + 亮度差，不叠阴影 -->
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource CardBg}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="18"/>
-            <Setter Property="Padding" Value="22"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="20"/>
+        </Style>
+        <!-- 凹槽（列表项 / 代码块 / 指标格）：比卡片更暗 -->
+        <Style x:Key="Well" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Bg0}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
         </Style>
 
-        <!-- 首页入口卡：悬停上浮 6px + 系列色描边/辉光（原型 .card:hover） -->
+        <!-- 首页入口卡：hover = 描边提亮 + 表面微升，不位移、不发光 -->
         <Style x:Key="HomeCardMon" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource CardBg}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="18"/>
-            <Setter Property="Padding" Value="20,22,20,18"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="20"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="RenderTransform"><Setter.Value><TranslateTransform/></Setter.Value></Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource Rog}"/>
-                    <Setter Property="Effect" Value="{StaticResource GlowRog}"/>
-                    <Setter Property="RenderTransform"><Setter.Value><TranslateTransform Y="-6"/></Setter.Value></Setter>
+                    <Setter Property="BorderBrush" Value="{StaticResource Cpu}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -151,62 +225,72 @@
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="BorderBrush" Value="{StaticResource Ollama}"/>
-                    <Setter Property="Effect" Value="{StaticResource GlowOllama}"/>
-                    <Setter Property="RenderTransform"><Setter.Value><TranslateTransform Y="-6"/></Setter.Value></Setter>
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="HomeCardX99" TargetType="Border" BasedOn="{StaticResource HomeCardMon}">
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource Info}"/>
-                    <Setter Property="Effect" Value="{StaticResource GlowInfo}"/>
-                    <Setter Property="RenderTransform"><Setter.Value><TranslateTransform Y="-6"/></Setter.Value></Setter>
+                    <Setter Property="BorderBrush" Value="{StaticResource Strata}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
+        <!-- ============================================================
+             排版：字号阶 + 字重两带（400/600）
+             中文 500 与 400 视觉无差 → 层级靠颜色和 600 以上字重
+             ============================================================ -->
         <Style x:Key="H2" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="ExtraBold"/>
+            <Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{StaticResource Text}"/>
         </Style>
         <Style x:Key="Sub" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource Dim}"/>
-            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Faint}"/>
+            <Setter Property="Margin" Value="0,7,0,0"/>
+        </Style>
+        <!-- 页面标题左侧的系列色竖条（每页一个记忆点） -->
+        <Style x:Key="H2Mark" TargetType="Border">
+            <Setter Property="Width" Value="3"/><Setter Property="Height" Value="17"/>
+            <Setter Property="CornerRadius" Value="1.5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
         </Style>
         <Style x:Key="Label" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/><Setter Property="Foreground" Value="{StaticResource Dim}"/>
+            <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Dim}"/>
         </Style>
         <Style x:Key="KLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10.5"/><Setter Property="Foreground" Value="{StaticResource Faint}"/>
+            <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Faint}"/>
         </Style>
         <Style x:Key="Value" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12.5"/><Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="15"/><Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
             <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
         </Style>
         <Style x:Key="BigNum" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="32"/><Setter Property="FontFamily" Value="Consolas"/>
-            <Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="FontSize" Value="30"/><Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="StatNum" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="19"/><Setter Property="FontFamily" Value="Consolas"/>
-            <Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
-            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="FontSize" Value="19"/><Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
         </Style>
 
+        <!-- ============================================================
+             交互态：default / hover / pressed / disabled 四态齐
+             ============================================================ -->
         <Style x:Key="Btn" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource Overlay}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
             <Setter Property="Foreground" Value="{StaticResource Text}"/>
-            <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Padding" Value="16,11"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="15,10"/><Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                                BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
@@ -214,18 +298,22 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#233145"/>
+                    <Setter Property="Background" Value="#232a35"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Dim}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Surface}"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.4"/><Setter Property="Cursor" Value="Arrow"/>
+                    <Setter Property="Opacity" Value="0.35"/><Setter Property="Cursor" Value="Arrow"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Background" Value="{StaticResource RogSoft}"/>
-            <Setter Property="BorderBrush" Value="#7a3a44"/>
+            <Setter Property="BorderBrush" Value="{StaticResource DangerLine}"/>
             <Setter Property="Foreground" Value="{StaticResource Danger}"/>
-            <Setter Property="Padding" Value="12,8"/><Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="13,8"/><Setter Property="FontSize" Value="12"/>
         </Style>
         <Style x:Key="BtnOllama" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Background" Value="{StaticResource OllamaSoft}"/><Setter Property="BorderBrush" Value="{StaticResource Ollama}"/>
@@ -238,13 +326,37 @@
         <Style x:Key="SegBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Background" Value="{StaticResource Surface}"/>
             <Setter Property="Foreground" Value="{StaticResource Dim}"/>
-            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="Padding" Value="15,9"/>
+        </Style>
+        <!-- 分段控件内的 tab：容器里紧排、无外框，选中态由代码注入系列色 -->
+        <Style x:Key="SegTab" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+            <Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="13,7"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Surface}"/>
+                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="CopyBtn" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource Surface}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
             <Setter Property="Foreground" Value="{StaticResource Dim}"/>
-            <Setter Property="FontSize" Value="11"/><Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="12"/><Setter Property="Padding" Value="10,5"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -256,18 +368,24 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Dim}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="BackBtn" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
             <Setter Property="Foreground" Value="{StaticResource Dim}"/>
-            <Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="13,7"/>
+            <Setter Property="FontSize" Value="12"/><Setter Property="Padding" Value="12,6"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                                BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
@@ -276,14 +394,16 @@
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Foreground" Value="{StaticResource Text}"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource Rog}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Dim}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <!-- 窗口圆点（原型 .wdots）：第一=最小化，第三=关闭 -->
+        <!-- 窗口圆点：默认中性，hover 才亮（不再照抄 macOS 三色） -->
         <Style x:Key="Wdot" TargetType="Button">
-            <Setter Property="Width" Value="12"/><Setter Property="Height" Value="12"/>
+            <Setter Property="Width" Value="10"/><Setter Property="Height" Value="10"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -291,31 +411,45 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Overlay}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Dim}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="WdotClose" TargetType="Button" BasedOn="{StaticResource Wdot}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource RogSoft}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Rog}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
-        <!-- 水位条（原型 .mbar：bg0 底 + 系列色 + 辉光） -->
+        <!-- 水位条：更细、端点更圆 -->
         <Style x:Key="Bar" TargetType="ProgressBar">
-            <Setter Property="Height" Value="5"/><Setter Property="Maximum" Value="100"/>
+            <Setter Property="Height" Value="4"/><Setter Property="Maximum" Value="100"/>
             <Setter Property="Background" Value="{StaticResource Bg0}"/>
-            <Setter Property="Foreground" Value="{StaticResource Rog}"/>
+            <Setter Property="Foreground" Value="{StaticResource Cpu}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid>
-                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="3"/>
+                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2"/>
                             <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
-                                    CornerRadius="3" HorizontalAlignment="Left"/>
+                                    CornerRadius="2" HorizontalAlignment="Left"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- 滚动条（原型 ::-webkit-scrollbar：11px、bg0 轨、overlay→surface2 拇指、悬停 rog） -->
+        <!-- 滚动条：正常态不抢戏，hover 才显形 -->
         <Style TargetType="ScrollBar">
-            <Setter Property="Width" Value="11"/>
-            <Setter Property="Background" Value="{StaticResource Bg0}"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -328,7 +462,7 @@
                                                 <Border CornerRadius="8" BorderBrush="{StaticResource Bg0}" BorderThickness="2">
                                                     <Border.Background>
                                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                            <GradientStop Color="#1b2534" Offset="0"/><GradientStop Color="#151d29" Offset="1"/>
+                                                            <GradientStop Color="#2b3440" Offset="0"/><GradientStop Color="#222a34" Offset="1"/>
                                                         </LinearGradientBrush>
                                                     </Border.Background>
                                                 </Border>
@@ -343,12 +477,12 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="Orientation" Value="Horizontal">
-                    <Setter Property="Height" Value="11"/><Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Height" Value="10"/><Setter Property="Width" Value="Auto"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- 模型列表（原型 .model-item：bg0 底、line 边、11 圆角；loaded=系列色） -->
+        <!-- 模型列表：hover 提背景 + 描边，选中态加系列色 -->
         <Style x:Key="DarkList" TargetType="ListBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -357,19 +491,20 @@
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ListBoxItem">
-                        <Setter Property="Padding" Value="13,11"/>
-                        <Setter Property="Margin" Value="0,0,0,8"/>
+                        <Setter Property="Padding" Value="12,10"/>
+                        <Setter Property="Margin" Value="0,0,0,6"/>
                         <Setter Property="Cursor" Value="Hand"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Bd" Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}"
-                                            BorderThickness="1" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                                            BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
                                         <ContentPresenter/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Ollama}"/>
+                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Surface}"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Dim}"/>
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Ollama}"/>
@@ -383,7 +518,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Strata 列表：选中色随引擎紫 -->
         <Style x:Key="DarkListStrata" TargetType="ListBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -392,19 +526,20 @@
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ListBoxItem">
-                        <Setter Property="Padding" Value="13,11"/>
-                        <Setter Property="Margin" Value="0,0,0,8"/>
+                        <Setter Property="Padding" Value="12,10"/>
+                        <Setter Property="Margin" Value="0,0,0,6"/>
                         <Setter Property="Cursor" Value="Hand"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Bd" Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}"
-                                            BorderThickness="1" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                                            BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
                                         <ContentPresenter/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Strata}"/>
+                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Surface}"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Dim}"/>
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Strata}"/>

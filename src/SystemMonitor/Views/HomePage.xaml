@@ -7,92 +7,100 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Margin="0,6,0,20">
-            <TextBlock Style="{StaticResource H2}">控制<Run Foreground="{StaticResource Rog}">首页</Run></TextBlock>
-            <TextBlock Style="{StaticResource Sub}">选择一个入口开始 — 硬件监控与模型引擎统一管理</TextBlock>
+
+        <!-- 页头：唯一记忆点 = 左侧系列色竖条 -->
+        <StackPanel Grid.Row="0" Margin="0,4,0,20">
+            <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource H2Mark}" Background="{StaticResource Rog}"/>
+                <TextBlock Style="{StaticResource H2}">控制首页</TextBlock>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Sub}">硬件监控 · 模型引擎 · 远程节点</TextBlock>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel HorizontalAlignment="Stretch">
-            <!-- 硬件监控卡（原型 .card.monitor） -->
-            <Border x:Name="CardMon" Style="{StaticResource HomeCardMon}" Margin="0,0,0,18"
+            <!-- ============ 硬件监控 ============ -->
+            <Border x:Name="CardMon" Style="{StaticResource HomeCardMon}" Margin="0,0,0,24"
                     MouseLeftButtonUp="MonitorCard_Click">
                 <StackPanel>
                     <Grid Margin="0,0,0,16">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource RogSoft}"
-                                    BorderBrush="{StaticResource Rog}" BorderThickness="1" Effect="{StaticResource GlowRog}" Margin="0,0,12,0">
-                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource Rog}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource RogSoft}"
+                                    BorderBrush="{StaticResource Rog}" BorderThickness="1" Margin="0,0,12,0">
+                                <Path Width="19" Height="19" Stretch="Uniform" Stroke="{StaticResource Rog}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Data="M3 12h4l2-7 4 14 2-7h6"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="硬件监控" FontSize="17" FontWeight="ExtraBold"/>
-                                <TextBlock Text="MONITOR · LHM + NVML" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
+                                <TextBlock Text="硬件监控" FontSize="19" FontWeight="SemiBold"/>
+                                <TextBlock Text="LHM + NVML" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </StackPanel>
                         <Border x:Name="MonStatusBd" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                CornerRadius="14" Padding="9,4" Background="{StaticResource OkSoft}" BorderBrush="#2b5c40" BorderThickness="1">
+                                CornerRadius="7" Padding="8,4" Background="{StaticResource OkSoft}" BorderBrush="{StaticResource OkLine}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="MonPd" Width="7" Height="7" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock x:Name="MonStatus" Text="采集中" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Ok}"/>
+                                <Ellipse x:Name="MonPd" Width="6" Height="6" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="MonStatus" Text="采集中" FontSize="12" Foreground="{StaticResource Dim}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <UniformGrid Margin="0,0,0,14"
+
+                    <UniformGrid Margin="0,0,0,16"
                                  Rows="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideInt}, ConverterParameter=2|1}"
                                  Columns="{Binding DesignWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WideInt}, ConverterParameter=2|4}">
-                        <StackPanel Margin="0,0,14,10">
+                        <StackPanel Margin="0,0,12,12">
                             <TextBlock Text="GPU 温度" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Rog}"><Run x:Name="HwGpuTemp" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">°C</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Rog}"><Run x:Name="HwGpuTemp" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> °C</Run></TextBlock>
                         </StackPanel>
-                        <StackPanel Margin="0,0,14,10">
+                        <StackPanel Margin="0,0,12,12">
                             <TextBlock Text="显存占用" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwVram" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">/16 GB</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwVram" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> /16 GB</Run></TextBlock>
                         </StackPanel>
-                        <StackPanel Margin="0,0,14,10">
+                        <StackPanel Margin="0,0,12,12">
                             <TextBlock Text="GPU 负载" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwGpuLoad" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwGpuLoad" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> %</Run></TextBlock>
                         </StackPanel>
-                        <StackPanel Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,0,12">
                             <TextBlock Text="CPU 温度" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwCpuTemp" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">°C</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}"><Run x:Name="HwCpuTemp" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> °C</Run></TextBlock>
                         </StackPanel>
                     </UniformGrid>
-                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
+
+                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                         <Grid>
-                            <TextBlock Text="进入硬件监控" Foreground="{StaticResource Rog}" FontSize="13" FontWeight="SemiBold"/>
-                            <TextBlock Text="→" Foreground="{StaticResource Rog}" FontSize="13" HorizontalAlignment="Right"/>
+                            <TextBlock Text="进入硬件监控" Foreground="{StaticResource Rog}" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock Text="→" Foreground="{StaticResource Rog}" FontSize="12" HorizontalAlignment="Right"/>
                         </Grid>
                     </Border>
                 </StackPanel>
             </Border>
 
-            <!-- 模型引擎卡（原型 .card.engine） -->
-            <Border x:Name="CardEng" Style="{StaticResource HomeCardEng}" Margin="0"
+            <!-- ============ 模型引擎 ============ -->
+            <Border x:Name="CardEng" Style="{StaticResource HomeCardEng}" Margin="0,0,0,24"
                     MouseLeftButtonUp="EngineCard_Click">
                 <StackPanel>
                     <Grid Margin="0,0,0,16">
                         <StackPanel Orientation="Horizontal">
-                            <Border x:Name="EngIconBd" Width="44" Height="44" CornerRadius="12" Background="{StaticResource OllamaSoft}"
-                                    BorderBrush="{StaticResource Ollama}" BorderThickness="1" Effect="{StaticResource GlowOllama}" Margin="0,0,12,0">
-                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource Ollama}" StrokeThickness="1.8"
+                            <Border x:Name="EngIconBd" Width="36" Height="36" CornerRadius="9" Background="{StaticResource OllamaSoft}"
+                                    BorderBrush="{StaticResource Ollama}" BorderThickness="1" Margin="0,0,12,0">
+                                <Path Width="19" Height="19" Stretch="Uniform" Stroke="{StaticResource Ollama}" StrokeThickness="1.6"
                                       Data="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 11a1.5 1.5 0 1 0 1.5 1.5"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="模型引擎" FontSize="17" FontWeight="ExtraBold"/>
-                                <TextBlock x:Name="EngSub" Text="ENGINE · OLLAMA" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
+                                <TextBlock Text="模型引擎" FontSize="19" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="EngSub" Text="ENGINE" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </StackPanel>
                         <Border x:Name="EngStatusBd" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                CornerRadius="14" Padding="9,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line2}" BorderThickness="1">
+                                CornerRadius="7" Padding="8,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="EngPd" Width="7" Height="7" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock x:Name="EngStatus" Text="已停止" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}"/>
+                                <Ellipse x:Name="EngPd" Width="6" Height="6" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="EngStatus" Text="已停止" FontSize="12" Foreground="{StaticResource Faint}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <!-- 主/次信息：窄=上下两行；宽=左（模型名）右（速度+端点）两列 -->
-                    <Grid Margin="0,0,0,14">
+
+                    <!-- 窄：三段上下；宽：模型名左 / 指标中 / 端点右 -->
+                    <Grid Margin="0,0,0,16">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
@@ -101,8 +109,9 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Style="{StaticResource EngModelWide}">
-                            <TextBlock Text="当前引擎·模型" Style="{StaticResource KLabel}"/>
-                            <TextBlock x:Name="EngModel" Text="--" FontFamily="Consolas" FontSize="17" FontWeight="Bold" Margin="0,2,0,0"/>
+                            <TextBlock Text="当前模型" Style="{StaticResource KLabel}"/>
+                            <TextBlock x:Name="EngModel" Text="--" FontFamily="{StaticResource MonoFont}" FontSize="15"
+                                       FontWeight="SemiBold" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
 
                         <Grid Style="{StaticResource EngStatsWide}">
@@ -111,67 +120,72 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,24,0">
                                 <TextBlock Text="生成速度" Style="{StaticResource KLabel}"/>
-                                <TextBlock Style="{StaticResource StatNum}"><Run x:Name="EngTok" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal"> tok/s</Run></TextBlock>
+                                <TextBlock Style="{StaticResource StatNum}"><Run x:Name="EngTok" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> tok/s</Run></TextBlock>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <TextBlock Text="端点" Style="{StaticResource KLabel}"/>
-                                <TextBlock x:Name="EngUrl" Text="--" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource Cpu}" Margin="0,4,0,0"/>
+                                <TextBlock x:Name="EngUrl" Text="--" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                           Foreground="{StaticResource Cpu}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
-                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
+
+                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                         <Grid>
-                            <TextBlock x:Name="EngGo" Text="进入模型引擎" Foreground="{StaticResource Ollama}" FontSize="13" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="EngGoArr" Text="→" Foreground="{StaticResource Ollama}" FontSize="13" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="EngGo" Text="进入模型引擎" Foreground="{StaticResource Ollama}" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="EngGoArr" Text="→" Foreground="{StaticResource Ollama}" FontSize="12" HorizontalAlignment="Right"/>
                         </Grid>
                     </Border>
                 </StackPanel>
             </Border>
-            <!-- 远程监控卡（X99 · mello） -->
-            <Border x:Name="CardX99" Style="{StaticResource HomeCardX99}" Margin="0,18,0,0"
+
+            <!-- ============ 远程监控 ============ -->
+            <Border x:Name="CardX99" Style="{StaticResource HomeCardX99}" Margin="0"
                     MouseLeftButtonUp="X99Card_Click">
                 <StackPanel>
                     <Grid Margin="0,0,0,16">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="44" Height="44" CornerRadius="12" Background="#10202f"
-                                    BorderBrush="{StaticResource Info}" BorderThickness="1" Effect="{StaticResource GlowInfo}" Margin="0,0,12,0">
-                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource Info}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource StrataSoft}"
+                                    BorderBrush="{StaticResource Strata}" BorderThickness="1" Margin="0,0,12,0">
+                                <Path Width="19" Height="19" Stretch="Uniform" Stroke="{StaticResource Strata}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Data="M4 5h16v6H4zM4 13h16v6H4zM7 8h.01M7 16h.01M11 8h6M11 16h6"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="远程监控" FontSize="17" FontWeight="ExtraBold"/>
-                                <TextBlock Text="X99 · mello" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,1,0,0"/>
+                                <TextBlock Text="远程监控" FontSize="19" FontWeight="SemiBold"/>
+                                <TextBlock Text="X99 · mello" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </StackPanel>
                         <Border x:Name="X99StatusBd" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                CornerRadius="14" Padding="9,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line2}" BorderThickness="1">
+                                CornerRadius="7" Padding="8,4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="X99Pd" Width="7" Height="7" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock x:Name="X99Status" Text="离线" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}"/>
+                                <Ellipse x:Name="X99Pd" Width="6" Height="6" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="X99Status" Text="离线" FontSize="12" Foreground="{StaticResource Faint}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <Grid Margin="0,0,0,14">
+
+                    <Grid Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="CPU" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Cpu}"><Run x:Name="X99Cpu" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Cpu}"><Run x:Name="X99Cpu" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> %</Run></TextBlock>
                         </StackPanel>
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="GPU" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Gpu}"><Run x:Name="X99Gpu" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Gpu}"><Run x:Name="X99Gpu" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> %</Run></TextBlock>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="内存" Style="{StaticResource KLabel}"/>
-                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Ram}"><Run x:Name="X99Mem" Text="--"/><Run FontSize="11" Foreground="{StaticResource Dim}" FontWeight="Normal">%</Run></TextBlock>
+                            <TextBlock Style="{StaticResource StatNum}" Foreground="{StaticResource Ram}"><Run x:Name="X99Mem" Text="--"/><Run FontSize="12" Foreground="{StaticResource Faint}" FontWeight="Normal"> %</Run></TextBlock>
                         </StackPanel>
                     </Grid>
-                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
+
+                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                         <Grid>
-                            <TextBlock Text="进入远程监控" Foreground="{StaticResource Info}" FontSize="13" FontWeight="SemiBold"/>
-                            <TextBlock Text="→" Foreground="{StaticResource Info}" FontSize="13" HorizontalAlignment="Right"/>
+                            <TextBlock Text="进入远程监控" Foreground="{StaticResource Strata}" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock Text="→" Foreground="{StaticResource Strata}" FontSize="12" HorizontalAlignment="Right"/>
                         </Grid>
                     </Border>
                 </StackPanel>

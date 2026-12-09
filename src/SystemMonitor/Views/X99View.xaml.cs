@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SystemMonitor.Core.Engines;
@@ -96,7 +96,7 @@ public partial class X99View : UserControl
         MPd.Fill = brush;
         MStatusBd.Background = (Brush)FindResource(busy ? "Surface" : running ? "OkSoft" : "Surface");
         MStatusBd.BorderBrush = busy ? (Brush)FindResource("Warn") : running
-            ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+            ? (Brush)FindResource("OkLine") : (Brush)FindResource("Line2");
         MHint.Text = x.LastError ?? (busy ? $"正在启动 {x.BusyModel}…" : "");
         ModelsList.ItemsSource = m.Models;
 
@@ -132,7 +132,7 @@ public partial class X99View : UserControl
         XOnlineTxt.Foreground = oc;
         XOnlinePd.Fill = oc;
         XOnlineBd.Background = (Brush)FindResource(on ? "OkSoft" : "Surface");
-        XOnlineBd.BorderBrush = on ? new SolidColorBrush(Color.FromRgb(0x2b, 0x5c, 0x40)) : (Brush)FindResource("Line2");
+        XOnlineBd.BorderBrush = on ? (Brush)FindResource("OkLine") : (Brush)FindResource("Line2");
         if (on && !_pulse) { UiAnim.Pulse(XOnlinePd, (DropShadowEffect)FindResource("GlowOk")); _pulse = true; }
         if (!on && _pulse) { UiAnim.StopPulse(XOnlinePd); _pulse = false; }
 

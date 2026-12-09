@@ -248,9 +248,8 @@ public partial class EngineView : UserControl
         EsName.Foreground = (Brush)FindResource(_pane == EngineKind.Ollama ? "Ollama" : "Strata");
         EsState.Text = busy ? e.BusyText ?? "进行中…"
             : st.Running ? $"运行中 · PID {(st.Pid is null ? "外部" : st.Pid)} · {(st.Since is null ? "--" : FmtUp(DateTime.Now - st.Since.Value))}"
-            : "已停止 · 点上方引擎名启动";
+            : "已停止";
         EsState.Foreground = (Brush)FindResource(busy ? "Warn" : "Faint");
-        EsDesc.Text = _pane == EngineKind.Ollama ? "本地模型推理 · OpenAI 兼容 · 全显存驻留" : "本地模型推理 · OpenAI / Anthropic 兼容 · GPU+RAM";
         EsModel.Text = st.Model ?? "--";
         var tok = _pane == EngineKind.Ollama ? Hub.Metrics.OllamaTok : Hub.Metrics.StableGenTok;
         EsTok.Text = st.Running && tok is not null ? $"{tok:0} tok/s" : "--";
@@ -305,9 +304,9 @@ public partial class EngineView : UserControl
         }
         else
         {
-            btn.BorderBrush = (Brush)FindResource("Line2");
-            btn.Foreground = (Brush)FindResource("Dim");
-            btn.Background = (Brush)FindResource("Surface");
+            btn.BorderBrush = Brushes.Transparent;
+            btn.Foreground = (Brush)FindResource("Faint");
+            btn.Background = Brushes.Transparent;
         }
     }
 

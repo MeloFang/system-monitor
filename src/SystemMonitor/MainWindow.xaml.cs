@@ -1,8 +1,10 @@
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SystemMonitor.Core.Diagnostics;
 using SystemMonitor.Core.Engines;
@@ -40,6 +42,10 @@ public partial class MainWindow : Window
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppName = "system-monitor";
+
+    // 截图模式：设 SYSMON_SHOT=<输出目录> 时，启动即进程内自渲染各页导出 PNG 后退出。
+    // 只读环境变量，正常运行时为 null，对用户流程零影响。
+    private readonly string? _shotDir = Environment.GetEnvironmentVariable("SYSMON_SHOT");
 
     public MainWindow()
     {
@@ -79,6 +85,15 @@ public partial class MainWindow : Window
                 RootGrid.UpdateLayout();
                 ApplyScale(FrameBorder.ActualWidth, FrameBorder.ActualHeight);
             }), DispatcherPriority.Loaded);
+
+            if (!string.IsNullOrEmpty(_shotDir))
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                await Task.Delay(600);
+                await ShotAllAsync();
+                Close();
+                return;
+            }
             if (!_initErrorShown && !Hub.Sensors.HardwareReady)
             {
                 _initErrorShown = true;
@@ -160,6 +175,98 @@ public partial class MainWindow : Window
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => Show("home");
+
+    // ---------- 截图模式：进程内 RenderTargetBitmap 自渲染，不依赖桌面会话 ----------
+
+    private async Task ShotAllAsync()
+    {
+        Directory.CreateDirectory(_shotDir!);
+        // 直接改窗口尺寸（窗口可大于屏幕），再把 RootGrid 铺满窗口内容区并取消等比缩放，
+        // 以「设计尺寸」1:1 渲染，精确验证窄/宽两种布局，且不会被父级裁剪。
+        double savedW = Width, savedH = Height;
+        var savedTransform = RootGrid.LayoutTransform;
+        foreach (var (w, h, tag) in new[] { (480.0, 680.0, ""), (1120.0, 720.0, "_wide") })
+        {
+            Width = w;
+            Height = h;
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            await Task.Delay(300);
+            RootGrid.UpdateLayout();
+
+            RootGrid.LayoutTransform = Transform.Identity;
+            double fw = FrameBorder.ActualWidth, fh = FrameBorder.ActualHeight;
+            RootGrid.Width = fw;
+            RootGrid.Height = fh;
+            DesignWidth = fw;
+            ClockText.Visibility = fw < 760 ? Visibility.Collapsed : Visibility.Visible;
+            var chips = fw < WideFlagConverter.Threshold ? Visibility.Collapsed : Visibility.Visible;
+            SensorChip.Visibility = chips;
+            EngineBadge.Visibility = chips;
+            RootGrid.UpdateLayout();
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+
+            foreach (var (view, name) in new[]
+            {
+                ("home", "home"), ("monitor", "monitor"), ("engine", "engine"), ("x99", "x99"),
+            })
+            {
+                Show(view);
+                RootGrid.UpdateLayout();
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                await Task.Delay(1000); // 等入场动画（0.45s + 错峰延迟）播完再截
+                // 截图须捕获稳态：清掉入场 opacity/位移与脉冲动画，避免抓到淡入中间帧
+                FreezeAnimations(RootGrid);
+                RootGrid.UpdateLayout();
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                SaveVisual(RootGrid, Path.Combine(_shotDir!, name + tag + ".png"));
+            }
+        }
+        RootGrid.LayoutTransform = savedTransform;
+        Width = savedW;
+        Height = savedH;
+    }
+
+    /// <summary>截图专用：递归清掉所有动画与入场 transform，把视觉树固定在稳态。</summary>
+    private static void FreezeAnimations(DependencyObject root)
+    {
+        int n = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is System.Windows.UIElement ue)
+            {
+                ue.BeginAnimation(UIElement.OpacityProperty, null);
+                ue.Opacity = 1;
+                if (ue.RenderTransform is System.Windows.Media.TranslateTransform tt)
+                {
+                    tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, null);
+                    tt.Y = 0;
+                }
+                ue.RenderTransform = ue.RenderTransform is System.Windows.Media.TranslateTransform
+                    ? System.Windows.Media.Transform.Identity : ue.RenderTransform;
+            }
+            FreezeAnimations(child);
+        }
+    }
+
+
+    private static void SaveVisual(FrameworkElement el, string path)
+    {
+        el.UpdateLayout();
+        double w = el.ActualWidth > 0 ? el.ActualWidth : el.Width;
+        double h = el.ActualHeight > 0 ? el.ActualHeight : el.Height;
+        if (w <= 0 || h <= 0) return;
+        // 2x 超采样，细节更清楚
+        const double k = 2.0;
+        var rtb = new RenderTargetBitmap((int)Math.Round(w * k), (int)Math.Round(h * k),
+                                         96 * k, 96 * k, PixelFormats.Pbgra32);
+        rtb.Render(el);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(rtb));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+        Console.WriteLine($"shot {path} {w:0}x{h:0}");
+    }
 
     // ---------- 采集 ----------
 
