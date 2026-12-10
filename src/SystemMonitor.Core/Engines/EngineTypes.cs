@@ -28,15 +28,20 @@ public sealed record StrataModelInfo(string Family, string Quant, string GgufPat
     /// <summary>列表显示用：完整文件名（去掉 .gguf），避免 family/quant 两段拼起来被截断。</summary>
     public string FileName => System.IO.Path.GetFileNameWithoutExtension(GgufPath);
 
-    /// <summary>右侧体积标签，读不到就留空（不抛异常）。</summary>
+    /// <summary>界面展示名：分包模型去掉 -00001-of-00002 尾巴，单文件等同 FileName。</summary>
+    public string Label => StrataModelNaming.StripShardSuffix(FileName);
+
+    /// <summary>右侧体积标签，读不到就留空（不抛异常）。分包模型按全部分片合计。</summary>
     public string SizeText
     {
         get
         {
             try
             {
-                var gb = new System.IO.FileInfo(GgufPath).Length / 1073741824.0;
-                return $"{gb:0.0} GB";
+                long total = 0;
+                foreach (var p in StrataModelNaming.ShardSiblings(GgufPath))
+                    total += new System.IO.FileInfo(p).Length;
+                return $"{total / 1073741824.0:0.0} GB";
             }
             catch { return ""; }
         }

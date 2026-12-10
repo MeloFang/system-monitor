@@ -237,4 +237,49 @@ public class EngineLogicTests
         Assert.NotNull(parsed);
         Assert.Null(X99ModelParser.ParseRunningModelId("{\"error\":{\"message\":\"Loading model\"}}"));
     }
+
+    [Fact]
+    public void StrataModelNaming_Handles_Sharded_Gguf()
+    {
+        // 分包首片与单文件都该列出；第 2..N 片必须跳过，否则列表重复。
+        Assert.True(StrataModelNaming.IsFirstShardOrSingle("Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002"));
+        Assert.False(StrataModelNaming.IsFirstShardOrSingle("Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002"));
+        Assert.True(StrataModelNaming.IsFirstShardOrSingle("Qwen3.6-35B-A3B-uncensored-heretic.IQ4_XS"));
+
+        // 展示名去掉分包尾巴，family/quant 才能正常拆解。
+        Assert.Equal("Qwen4-35B-A3B-UD-IQ4_XS",
+            StrataModelNaming.StripShardSuffix("Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002"));
+        Assert.Equal("Qwen3.6-35B-A3B-uncensored-heretic.IQ4_XS",
+            StrataModelNaming.StripShardSuffix("Qwen3.6-35B-A3B-uncensored-heretic.IQ4_XS"));
+    }
+
+    [Fact]
+    public void StrataModelNaming_ShardSiblings_Lists_All_Existing_Parts()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sysmon-shard-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 造三片真实文件，外加一个同名但不同组的干扰项
+            foreach (var i in new[] { 1, 2, 3 })
+                File.WriteAllBytes(Path.Combine(dir, $"Big-Model-Q4_K_M-{i:00000}-of-00003.gguf"), new byte[] { (byte)i });
+            File.WriteAllBytes(Path.Combine(dir, "Big-Model-Q4_K_M-00001-of-00009.gguf"), new byte[] { 9 });
+
+            var first = Path.Combine(dir, "Big-Model-Q4_K_M-00001-of-00003.gguf");
+            var siblings = StrataModelNaming.ShardSiblings(first).ToList();
+
+            Assert.Equal(3, siblings.Count);
+            Assert.Equal(first, siblings[0]);
+            Assert.All(siblings, p => Assert.EndsWith("-of-00003.gguf", p));
+
+            // 单文件模型只返回自身
+            var single = Path.Combine(dir, "Solo-IQ4_XS.gguf");
+            File.WriteAllBytes(single, new byte[] { 1 });
+            Assert.Equal(new[] { single }, StrataModelNaming.ShardSiblings(single));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 }

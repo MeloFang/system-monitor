@@ -311,17 +311,21 @@ public sealed class EngineControlService : IDisposable
 
     public static List<StrataModelInfo> ListStrataModels()
     {
-        // r30: llama.cpp 的 gguf 平铺在 models 目录（无 family-quant 子目录约定）
+        // r30: llama.cpp 的 gguf 可平铺在 models 目录，也可放在各自子目录里（如 Qwen4-35B-A3B/）。
+        // r42: 改为递归扫描，兼容子目录；分包 gguf（-00001-of-00002）只列第 1 片，
+        //      因为 llama.cpp 只需 -m 指向首片即会自动串起其余分片，第 2 片单独列出会重复。
         var list = new List<StrataModelInfo>();
         try
         {
-            foreach (var gguf in Directory.GetFiles(StrataModelsDir, "*.gguf"))
+            foreach (var gguf in Directory.GetFiles(StrataModelsDir, "*.gguf", SearchOption.AllDirectories))
             {
                 var name = Path.GetFileNameWithoutExtension(gguf);
+                if (!StrataModelNaming.IsFirstShardOrSingle(name)) continue; // 跳过分包的第 2..N 片
                 // family = 去掉量化后缀的文件名；quant = 尾部量化标记（如 IQ4_XS / Q4_K_M）
-                var parts = name.Split('.');
+                var baseName = StrataModelNaming.StripShardSuffix(name);
+                var parts = baseName.Split('.');
                 var quant = parts.Length > 1 ? parts[^1] : "GGUF";
-                var family = parts.Length > 1 ? string.Join('.', parts[..^1]) : name;
+                var family = parts.Length > 1 ? string.Join('.', parts[..^1]) : baseName;
                 list.Add(new StrataModelInfo(family, quant, gguf));
             }
         }

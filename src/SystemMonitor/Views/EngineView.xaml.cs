@@ -98,7 +98,8 @@ public partial class EngineView : UserControl
         StrataModelList.ItemsSource = _strataModels;
         var saved = Hub.Engines.State.StrataFamily;
         var picked = _strataModels.FirstOrDefault(m =>
-                         string.Equals(m.FileName, saved, StringComparison.OrdinalIgnoreCase))
+                         string.Equals(m.FileName, saved, StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(m.Label, saved, StringComparison.OrdinalIgnoreCase))
                      ?? _strataModels.LastOrDefault();   // 默认选最新落的模型
         StrataModelList.SelectedItem = picked;
 
