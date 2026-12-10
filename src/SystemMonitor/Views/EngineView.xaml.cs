@@ -37,24 +37,20 @@ public partial class EngineView : UserControl
 
     private async void SelectPane(EngineKind kind)
     {
+        // r43: 顶部两个标签只负责「看哪一栏」，不启停引擎。
+        // 启动是显式动作 —— Ollama 走「一键启动」、llama.cpp 走「加载所选(serve)」、
+        // 互换走「切换 ⇄」。点标签就弹「切换引擎？」是打扰，已去掉。
+        if (_pane == kind) { Refresh(); return; }
         _pane = kind;
-        if (!Hub.Engines.Status(kind).Running && !Hub.Engines.IsBusy)
-        {
-            var other = kind == EngineKind.Ollama ? EngineKind.Strata : EngineKind.Ollama;
-            var detail = Hub.Engines.Status(other).Running
-                ? $"将停止 {EngineInfo.DisplayName(other)}（释放显存），再启动 {EngineInfo.DisplayName(kind)}。"
-                : $"启动 {EngineInfo.DisplayName(kind)}。";
-            if (!await Hub.Confirm("切换引擎", detail)) { Refresh(); return; }
-            var ok = await Hub.Engines.StartAsync(kind);
-            Hub.Toast(ok ? $"{EngineInfo.DisplayName(kind)} 已启动 · 显存加载中" : Hub.Engines.LastError ?? "启动失败",
-                ok ? "ok" : "warn", null);
-            await RefreshListsAsync();
-        }
+        // 切到 llama.cpp 栏时重扫一遍 models 目录，新落的 gguf 才能立刻看到。
+        if (kind == EngineKind.Strata) await RefreshListsAsync();
         Refresh();
     }
 
     private async void SwitchBtn_Click(object sender, RoutedEventArgs e)
     {
+        // 「切换 ⇄」是真要换引擎（会先停掉当前那个、释放显存），误触代价大，保留二次确认。
+        // 和标签的区别：标签只是换栏看，不动引擎。
         var target = _pane == EngineKind.Ollama ? EngineKind.Strata : EngineKind.Ollama;
         var cur = Hub.Engines.Active;
         var detail = cur is null
@@ -67,6 +63,10 @@ public partial class EngineView : UserControl
             _pane = target;
             Hub.Toast($"已切换到 {EngineInfo.DisplayName(target)}", "ok", null);
             await RefreshListsAsync();
+        }
+        else
+        {
+            Hub.Toast(Hub.Engines.LastError ?? "切换失败", "warn", null);
         }
         Refresh();
     }
