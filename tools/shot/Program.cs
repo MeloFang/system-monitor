@@ -21,6 +21,9 @@ internal static class Program
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr h, ref POINT pt);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, int data, uint extra);
+    private const uint MOUSEEVENTF_WHEEL = 0x0800;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }
@@ -48,6 +51,21 @@ internal static class Program
         ShowWindow(h, 5);                        // SW_SHOW
         SetForegroundWindow(h);
         Thread.Sleep(1500);                      // 等重绘
+
+        // 可选：滚动到指定位置再截图（X99 页要抓顶部双卡时用）。
+        //   shot <pid> <out.png> [seconds] [scrollTopPx]
+        if (args.Length > 3 && int.TryParse(args[3], out var scroll))
+        {
+            SetForegroundWindow(h);
+            var pt = new POINT { X = 20, Y = 200 };
+            ClientToScreen(h, ref pt);
+            SetCursorPos(pt.X, pt.Y);
+            Thread.Sleep(300);
+            // 滚轮：一格 = WHEEL_DELTA(120)，负值向下滚
+            for (int i = 0; i < 200 && scroll > 0; i++) { mouse_event(MOUSEEVENTF_WHEEL, 0, 0, -120, 0); scroll -= 120; }
+            for (int i = 0; i < 200 && scroll < 0; i++) { mouse_event(MOUSEEVENTF_WHEEL, 0, 0, 120, 0); scroll += 120; }
+            Thread.Sleep(1200);
+        }
 
         GetWindowRect(h, out var r);
         int w = r.Right - r.Left, ht = r.Bottom - r.Top;

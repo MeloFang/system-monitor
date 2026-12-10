@@ -57,6 +57,7 @@ powershell Start-Process -WindowStyle Normal <exe>
 ## UI 真机实测要点
 
 - PowerShell 5.1 读无 BOM 的 .ps1 按 ANSI → 中文脚本必须加 UTF-8 BOM。
+- **`.bat` 中文乱码的真解（r43 实测，别再试 BOM）**：给 cmd 加 UTF-8 BOM 会让首行 `@echo off` 变成 `锘緻echo` 直接报错；`UTF-8 无BOM + chcp 65001` 也会在文件较大时崩——**chcp 换码页本身造成 cmd 的字节偏移**，报 `'端口' 不是内部或外部命令` / `此时不应有 &`。正解：**文件存 GBK 编码 + 完全不写 chcp**（本机 ACP/OEMCP 均为 936），且**行尾必须 CRLF**（Python `open('w')` 默认转成裸 LF，cmd 也会报错）。等待别用 `timeout /t`（PATH 里的 GNU timeout 会遮蔽它），用 `ping -n N 127.0.0.1 >nul`。
 - UIAutomation 找窗口要挑 ClassName=="Window"（同进程还有输入法顶层窗口）。
 - 分段按钮（Ollama/Strata）UIA Name 为空，按按钮索引 3/4 调用；其余按钮有中文名。
 - 截屏用 System.Drawing CopyFromScreen；抢前台用 SetWindowPos TOPMOST 临时置顶。

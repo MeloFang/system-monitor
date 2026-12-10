@@ -208,11 +208,18 @@ public sealed class EngineControlService : IDisposable
             }
             else
             {
-                // r30: CUDA 版 llama.cpp —— 直接吃裸 gguf，专家卸载换大上下文
                 var gguf = FindGguf(model) ?? DefaultStrataGguf();
                 if (gguf is null) { LastError = "E:\\llama.cpp\\models 下没有 .gguf 模型"; return false; }
-                var args = $"serve -m \"{gguf}\" -ngl 99 --n-cpu-moe 16 -c 131072 -fa on " +
-                           "--cache-type-k q8_0 --cache-type-v q8_0 --reasoning off --port 8085";
+                // r43: 与 E:\llama.cpp\启动Qwen4-35B.bat 完全对齐（端口 8086 / n-cpu-moe 20 /
+                // lazy-mode + load-mode none / --parallel 1），保证「面板起」与「手点 bat 起」
+                // 是同一个服务，OpenCode 的 qwen4 provider 无需改指向，两条入口不再互相踩。
+                // 上下文按模型分档：Qwen4 走 bat 实测的 256K（15.1G 稳跑），其余模型回落 128K 保守档，
+                // 避免 18.9G 的 heretic 在 256K KV cache 下爆 16G 显存。
+                var ctx = gguf.Contains("Qwen4", StringComparison.OrdinalIgnoreCase) ? 262144 : 131072;
+                var args = $"serve -m \"{gguf}\" -ngl 99 --n-cpu-moe 20 " +
+                           "--lazy-mode on -ot per_layer_token_embd=CPU --load-mode none " +
+                           $"-c {ctx} --parallel 1 -fa on " +
+                           "--cache-type-k q8_0 --cache-type-v q8_0 --port 8086";
                 child = Launch(StrataCmdPath, args, @"E:\llama.cpp", "llamacpp-serve.log",
                     ("PATH", CudaBinDir + ";" + Environment.GetEnvironmentVariable("PATH")));
             }

@@ -5,8 +5,9 @@ public enum EngineKind { Ollama, Strata }
 public static class EngineInfo
 {
     public const string OllamaEndpoint = "http://127.0.0.1:11434";
-    // r30: 第二个引擎由 Strata 换成本地 llama.cpp（CUDA），监听 8085
-    public const string StrataEndpoint = "http://127.0.0.1:8085";
+    // r43: 端口与 E:\llama.cpp\启动Qwen4-35B.bat 统一到 8086 ——
+    // 同一台机器只跑一个 35B，端口不再分两轨，OpenCode qwen4 provider 无需切换即可命中。
+    public const string StrataEndpoint = "http://127.0.0.1:8086";
 
     public static string Endpoint(EngineKind kind) => kind == EngineKind.Ollama ? OllamaEndpoint : StrataEndpoint;
     public static string DisplayName(EngineKind kind) => kind == EngineKind.Ollama ? "Ollama" : "llama.cpp";

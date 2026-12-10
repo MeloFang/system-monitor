@@ -90,6 +90,9 @@ public partial class MainWindow : Window
             {
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 await Task.Delay(600);
+                // X99 页数据要等第一轮轮询（5s 周期 + 局域网 RTT）回来，否则抓到的是「离线」空壳。
+                for (int i = 0; i < 40 && !Hub.X99.Online; i++) await Task.Delay(500);
+                await Task.Delay(1200);   // 再等一轮，让曲线缓冲区攒够点
                 await ShotAllAsync();
                 Close();
                 return;
@@ -185,7 +188,9 @@ public partial class MainWindow : Window
         // 以「设计尺寸」1:1 渲染，精确验证窄/宽两种布局，且不会被父级裁剪。
         double savedW = Width, savedH = Height;
         var savedTransform = RootGrid.LayoutTransform;
-        foreach (var (w, h, tag) in new[] { (480.0, 680.0, ""), (1120.0, 720.0, "_wide") })
+        // 第三档是「高窗口」：窄窗要滚动才看得到的卡片（X99 双卡等）一次拍全，便于逐项验收。
+        foreach (var (w, h, tag) in new[] { (480.0, 680.0, ""), (1120.0, 720.0, "_wide"),
+                                            (1120.0, 2800.0, "_tall") })
         {
             Width = w;
             Height = h;
@@ -219,11 +224,43 @@ public partial class MainWindow : Window
                 RootGrid.UpdateLayout();
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
                 SaveVisual(RootGrid, Path.Combine(_shotDir!, name + tag + ".png"));
+
+                // 视口内的页面要滚动才能看全：把内层 ScrollViewer 逐屏往下推，每屏补一张
+                // {view}{tag}_s{n}.png。仅 _tall 档做，避免窄/宽档刷出一堆无用的滚动图。
+                if (tag == "_tall" && FindScrollViewer(NavHost.Content as DependencyObject) is { } sv)
+                {
+                    double total = sv.ScrollableHeight;
+                    for (int page = 1; page <= 4 && total > 0; page++)
+                    {
+                        sv.ScrollToVerticalOffset(Math.Min(page * fh * 0.9, total));
+                        sv.UpdateLayout();
+                        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                        await Task.Delay(700);
+                        FreezeAnimations(RootGrid);
+                        RootGrid.UpdateLayout();
+                        SaveVisual(RootGrid, Path.Combine(_shotDir!, $"{name}{tag}_s{page}.png"));
+                        if (sv.VerticalOffset >= total - 1) break;
+                    }
+                    sv.ScrollToVerticalOffset(0);
+                }
             }
         }
         RootGrid.LayoutTransform = savedTransform;
         Width = savedW;
         Height = savedH;
+    }
+
+    /// <summary>截图专用：在子树里找第一个 ScrollViewer（各视图的内容容器就是它）。</summary>
+    private static System.Windows.Controls.ScrollViewer? FindScrollViewer(DependencyObject? root)
+    {
+        if (root is null) return null;
+        if (root is System.Windows.Controls.ScrollViewer sv) return sv;
+        int n = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+        {
+            if (FindScrollViewer(System.Windows.Media.VisualTreeHelper.GetChild(root, i)) is { } hit) return hit;
+        }
+        return null;
     }
 
     /// <summary>截图专用：递归清掉所有动画与入场 transform，把视觉树固定在稳态。</summary>

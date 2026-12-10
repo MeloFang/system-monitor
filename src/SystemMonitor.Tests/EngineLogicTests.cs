@@ -151,6 +151,38 @@ public class EngineLogicTests
     }
 
     [Fact]
+    public void X99HtmlParser_Parses_Dual_Gpu_Cards()
+    {
+        // 2026-12-10 从 mello:8077 实抓的卡片形态：V100（NVIDIA，风扇不可读）+ 7900XTX（AMD，风扇 0 RPM）。
+        const string html = """
+        <div class="hd"><div class="h">mello</div><div class="m">13:41:45 ｜ 已运行 5 小时 1 分 ｜ 5s 刷新</div></div>
+        <div class="card"><div class="k">CPU 占用</div><div class="v">1%</div><div class="s">1.26 / 0.59 / 0.37 ｜ 36 核</div></div>
+        <div class="card"><div class="k">内存</div><div class="v">4%</div><div class="s">4.7 / 121.4 GiB ｜ Swap 0.00 GiB</div></div>
+        <div class="card"><div class="k">GPU 0 ｜ Tesla V100 32G (PG500-216)<span class="sd" style="margin-left:8px">· NVIDIA</span></div><div class="v">0% <span class="vs">利用率</span></div><div style="height:8px;background:rgba(255,255,255,.12)"><div style="width:0%"></div></div><div class="s">17/32768 MiB · 34°C · 28.2 W · 风扇 —</div></div>
+        <div class="card"><div class="k">GPU 1 ｜ Radeon RX 7900 XTX 24G<span class="sd" style="margin-left:8px">· AMD</span></div><div class="v">0% <span class="vs">利用率</span></div><div style="height:8px;background:rgba(255,255,255,.12)"><div style="width:0%"></div></div><div class="s">223/24560 MiB · 21°C · 12.0 W · 风扇 0 RPM</div></div>
+        """;
+        var s = X99HtmlParser.Parse(html);
+
+        Assert.Equal(2, s.GpuCount);
+        Assert.Equal("Tesla V100 32G (PG500-216)", s.Gpus[0].Name);
+        Assert.Equal("NVIDIA", s.Gpus[0].Vendor);
+        Assert.Equal("17/32768 MiB", s.Gpus[0].Vram);
+        Assert.Equal("—", s.Gpus[0].Fan);
+
+        Assert.Equal(1, s.Gpus[1].Index);
+        Assert.Equal("Radeon RX 7900 XTX 24G", s.Gpus[1].Name);
+        Assert.Equal("AMD", s.Gpus[1].Vendor);
+        Assert.True(s.Gpus[1].IsAmd);
+        Assert.Equal("0 RPM", s.Gpus[1].Fan);
+        Assert.True(s.Gpus[1].FanIdle);
+        Assert.Equal("21°C", s.Gpus[1].Temp);
+        Assert.Equal(12.0, s.Gpus[1].Power is { } p ? double.Parse(p.Replace(" W", "")) : -1, 1);
+
+        // 兼容旧视图的单卡快捷属性取 0 号卡
+        Assert.Equal("Tesla V100 32G (PG500-216)", s.GpuName);
+    }
+
+    [Fact]
     public void X99HtmlParser_Empty_Returns_Offline()
     {
         var s = X99HtmlParser.Parse("");

@@ -31,6 +31,28 @@ public sealed class X99Group
     public string Count { get; set; } = "";
 }
 
+/// <summary>一张显卡。字段全可空 → UI 显示 "--"（AMD 读不到的风扇/温度就是 null）。</summary>
+public sealed class X99Gpu
+{
+    public int Index { get; set; }
+    /// <summary>卡片标题原文，如「GPU 1 ｜ Radeon RX 7900 XTX 24G」。</summary>
+    public string Title { get; set; } = "--";
+    /// <summary>型号名（去掉「GPU n ｜ 」前缀）。</summary>
+    public string Name { get; set; } = "--";
+    /// <summary>NVIDIA / AMD，来自卡片右上角小标签。</summary>
+    public string Vendor { get; set; } = "";
+    public double? Util { get; set; }
+    public string Vram { get; set; } = "--";
+    public double? VramPct { get; set; }
+    public string Temp { get; set; } = "--";
+    public string Power { get; set; } = "--";
+    public string Fan { get; set; } = "--";
+
+    /// <summary>风扇读数是否有效（0 RPM 的 AMD 卡要显示「停转」而不是「0 RPM」）。</summary>
+    public bool FanIdle => Fan.Contains("0 RPM") || Fan.Trim().StartsWith("0%");
+    public bool IsAmd => Vendor.Contains("AMD", StringComparison.OrdinalIgnoreCase);
+}
+
 /// <summary>X99（mello）远程监控快照。全字段可空 → UI "--"。</summary>
 public sealed class X99Snapshot
 {
@@ -44,13 +66,21 @@ public sealed class X99Snapshot
     public double? MemPct { get; set; }
     public string MemUsedTotal { get; set; } = "--";
     public string Swap { get; set; } = "--";
-    public double? GpuUtil { get; set; }
-    public string GpuName { get; set; } = "--";
-    public string GpuVram { get; set; } = "--";
-    public double? GpuVramPct { get; set; }
-    public string GpuTemp { get; set; } = "--";
-    public string GpuPower { get; set; } = "--";
-    public string GpuFan { get; set; } = "--";
+
+    /// <summary>本机全部显卡（NVIDIA 在前、AMD 在后，与 x99mon 的 index 一致）。</summary>
+    public List<X99Gpu> Gpus { get; set; } = new();
+
+    // ---- 兼容旧视图的单卡快捷属性：取 0 号卡 ----
+    private X99Gpu? First => Gpus.Count > 0 ? Gpus[0] : null;
+    public double? GpuUtil => First?.Util;
+    public string GpuName => First?.Name ?? "--";
+    public string GpuVram => First?.Vram ?? "--";
+    public double? GpuVramPct => First?.VramPct;
+    public string GpuTemp => First?.Temp ?? "--";
+    public string GpuPower => First?.Power ?? "--";
+    public string GpuFan => First?.Fan ?? "--";
+    public int GpuCount => Gpus.Count;
+
     public List<X99Disk> Disks { get; set; } = new();
     public List<X99Port> Services { get; set; } = new();
     public string DockerSummary { get; set; } = "--";
@@ -121,22 +151,47 @@ public static class X99HtmlParser
             s.Disks.Add(disk);
         }
 
-        var gpu = Regex.Match(html, @"<div class=""k"">(GPU[^<]*)</div><div class=""v"">(.*?)</div>.*?<div class=""s"">([^<]+)</div>", RegexOptions.Singleline);
-        if (gpu.Success)
+        // GPU 卡片：x99mon 一张卡一个 .card，可能两卡也可能没有。按 card 切块逐块解析，
+        // 不用跨卡贪婪正则 —— 某张卡缺 .s 时就不会把下一张卡的数据吞进来。
+        foreach (var chunk in html.Split("<div class=\"card\">", StringSplitOptions.RemoveEmptyEntries))
         {
-            s.GpuName = Strip(gpu.Groups[1].Value);
-            s.GpuUtil = Pct(gpu.Groups[2].Value);
-            var gs = Strip(gpu.Groups[3].Value);
-            var vm = Regex.Match(gs, @"显存\s*(\d+)\s*/\s*(\d+)");
+            // .k 里除了 GPU 名还塞了 <span class="sd">· NVIDIA</span>，得先剥掉再当标题。
+            var km = Regex.Match(chunk, @"<div class=""k"">(.*?)</div>", RegexOptions.Singleline);
+            if (!km.Success) continue;
+            var kblock = km.Groups[1].Value;
+            if (!kblock.TrimStart().StartsWith("GPU")) continue;
+
+            var gpu = new X99Gpu();
+
+            var sd = Regex.Match(kblock, @"<span class=""sd""[^>]*>([^<]*)</span>");
+            if (sd.Success) gpu.Vendor = Strip(sd.Groups[1].Value).TrimStart('·', ' ');
+            gpu.Title = Strip(Regex.Replace(kblock, @"<span class=""sd""[^>]*>[^<]*</span>", ""));
+
+            var idx = Regex.Match(gpu.Title, @"GPU\s*(\d+)");
+            if (idx.Success && int.TryParse(idx.Groups[1].Value, out var gi)) gpu.Index = gi;
+            var parts = gpu.Title.Split('｜', '|');
+            gpu.Name = parts.Length > 1 ? parts[1].Trim() : gpu.Title.Trim();
+
+            // .v 里可能夹着 <span class="vs">利用率</span>，不能只取 [^<]*。
+            var v = Regex.Match(chunk, @"<div class=""v"">(.*?)</div>", RegexOptions.Singleline);
+            if (v.Success) gpu.Util = Pct(Strip(v.Groups[1].Value));
+
+            var sub = Regex.Match(chunk, @"<div class=""s"">([^<]*)</div>");
+            if (!sub.Success) { s.Gpus.Add(gpu); continue; }
+
+            var gs = Strip(sub.Groups[1].Value);
+            var vm = Regex.Match(gs, @"(\d+)\s*/\s*(\d+)\s*MiB");
             if (vm.Success)
             {
-                s.GpuVram = $"{vm.Groups[1].Value}/{vm.Groups[2].Value} MiB";
+                gpu.Vram = $"{vm.Groups[1].Value}/{vm.Groups[2].Value} MiB";
                 if (double.TryParse(vm.Groups[1].Value, out var u) && double.TryParse(vm.Groups[2].Value, out var t) && t > 0)
-                    s.GpuVramPct = u / t * 100;
+                    gpu.VramPct = u / t * 100;
             }
-            var tm = Regex.Match(gs, @"([\d.]+)\s*°C"); if (tm.Success) s.GpuTemp = tm.Groups[1].Value + "°C";
-            var pm = Regex.Match(gs, @"([\d.]+)\s*W"); if (pm.Success) s.GpuPower = pm.Groups[1].Value + " W";
-            var fm = Regex.Match(gs, @"风扇\s*([^·]+)"); if (fm.Success) s.GpuFan = fm.Groups[1].Value.Trim();
+            var tm = Regex.Match(gs, @"([\d.]+)\s*°C"); if (tm.Success) gpu.Temp = tm.Groups[1].Value + "°C";
+            var pm = Regex.Match(gs, @"([\d.]+)\s*W"); if (pm.Success) gpu.Power = pm.Groups[1].Value + " W";
+            var fm = Regex.Match(gs, @"风扇\s*([^·]+)"); if (fm.Success) gpu.Fan = fm.Groups[1].Value.Trim();
+
+            s.Gpus.Add(gpu);
         }
 
         foreach (Match sv in Regex.Matches(html, @"<div class=""row""><span>([^<]+)<span class=""sd"">([^<]*)</span></span><span><span class=""m""[^>]*>([^<]+)</span>\s*<span class=""(up|down)"">([^<]+)</span></span></div>", RegexOptions.Singleline))

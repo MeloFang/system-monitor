@@ -33,6 +33,15 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
 - 2026-11-20：X99 远程引擎补全（r28）：① llama 面板 4 个模型全列 + 状态/端点/显存 + 启动（修 3s 超时 bug，改 90s 长超时 + 等就绪）；② **Strata 区**：X99 已装 Strata 0.2.13.1 与 Qwen3.8-Flash-Next 125B（104GB，4 分片在 `/mnt/comfyui/strata-data/models/`），通过 `ssh mello 'systemctl --user start/stop strata-serve'` 启停（sudo 免密），状态用 is-active；③ **自动互斥**：启 Strata 先 `sudo systemctl stop llama-{active}.service`，启 llama 先停 strata-serve（共用 8080）。SSH 地址 `mello.local=192.168.10.2`，`~/.ssh/config` 已有 Host mello。单测 17/17。包 release-r28（自包含 155MB，SHA256 be4076c3…）。
 - 2026-11-20 续：X99 模型全量注册（`/etc/llama-models.conf` 追加 5 个 GGUF，备份 .bak-20261120；`llama list` 与面板现均 9 个模型，**X99 没装 Ollama**，全是 llama.cpp）。运行判据修复（r29）：llama list 只认 systemd 单元、不认手工进程 → X99ModelInfo 加 Running/RunningModelId，X99Service 每轮并发实测唯一端口 `/v1/models` 匹配模型路径，UI 用 Running 显示"运行中"与端点；单测 18/18。包 release-r29（SHA256 eee3551e…）。
 - 待主人：验收下结论（30 分钟长跑已实质满足：连续运行 15h+、188MB 稳定、7 天无新崩溃记录）。
+- **2026-12-10 r43：本地 llama.cpp 端口统一到 8086**。起因是 OpenCode 报 `ECONNREFUSED`——`opencode.json` 的 `qwen4` provider 指向 8086（bat 起的实例），而 SystemMonitor 引擎起在 8085，同一模型两条轨道互不相认；bat 窗口一关服务即死，于是拒连。改动：① `EngineInfo.StrataEndpoint` 8085→8086；② `EngineControlService` 启动参数与 bat 完全对齐（`--n-cpu-moe 20` / `--lazy-mode on -ot per_layer_token_embd=CPU` / `--load-mode none` / `--parallel 1` / 端口 8086），上下文按模型分档（Qwen4 → 256K，其余 → 128K 保守档，避免 18.9G heretic 配 256K KV 爆显存），去掉 `--reasoning off`；③ `opencode.json` 的 `llamacpp` provider 8085→8086。**现在两个 provider 都指向 8086，无论从 bat 还是面板起，OpenCode 都不用改指向**。包 **release-r43/SystemMonitor.exe**（自包含单文件 155MB），桌面 `SystemMonitor.exe.lnk` 已同步改指 r43。验证：单测 20/20 绿；bat 全链路零报错；8086 `{"status":"ok"}` / 显存 15151 MiB / `n_ctx_slot = 262144` / 短名 `Qwen4-35B-A3B` 发 chat 正常应答；面板日志 `引擎探测: llama.cpp 运行中`。
+- **2026-12-10 r44/r45：X99 视图改为双卡（V100 + 7900XTX）**。X99 侧新装 RTX 7900XTX 24G 后，原来「单 GPU 一张卡」的写死布局作废。
+  - **X99 采集端** `deploy/x99mon/monitor.py`：`collect_gpus()` 改为 NVIDIA（nvidia-smi）在前、AMD（sysfs）在后的合并列表，`index` 连续；每张卡统一带 `vendor` 字段（`nvidia`/`amd`）。新增 `NVIDIA_ALIASES` + `pretty_gpu_name()`，把 nvidia-smi 的 OEM 名 `Tesla PG500-216` 翻成 `Tesla V100 32G (PG500-216)`。AMD 卡名由启动参数 `--amd-name` 传入（systemd 单元里写死）。
+  - **Windows 解析端** `X99HtmlParser.cs`：新增 `X99Gpu` 类，`X99Snapshot` 的 GPU 从 7 个标量改成 `List<X99Gpu> Gpus`；**保留同名快捷属性（GpuUtil/GpuName/…）取 0 号卡**做向后兼容。解析改为按 `<div class="card">` 切块逐张解析——原来整页正则贪婪匹配会把第二张卡的数据吞进第一张。
+  - **UI** `X99View.xaml`：GPU 单卡 `Border` 换成 `ItemsControl + DataTemplate`（厂商徽标 + 圆环 + 明细）。副标题 `BuildSub()` 动态拼「主机 · CPU · 内存 · 显卡组合 · 运行时间」，不再硬编码。内存规格按 dmidecode 实测改 `128GB DDR3 1600 · 四通道 RDIMM`（**是 DDR3 不是 DDR4**，Samsung M393B4G70EMB-CK0）。
+  - **单测**：新增 `X99HtmlParser_Parses_Dual_Gpu_Cards()`，用实抓双卡 HTML 断言 `GpuCount=2` 及各卡字段。**21/21 绿**。
+  - **截图链**：`MainWindow.xaml.cs` 截图模式加「等 X99 上线」(`for i<40 && !Online`) + 第三档 `_tall`(1120×2800) 尺寸 + 内层 ScrollViewer 逐屏补拍 `{view}_tall_s{n}.png`。`tools/shot/Program.cs` 加置前/`[scrollTopPx]` 滚轮参数。
+  - **包：release-r45/SystemMonitor.exe**（自包含单文件 155,183,301 B），桌面 `SystemMonitor.exe.lnk` 已指向 r45。**r44 是坏包**（发布时 exe 被占用，启动即崩 `0xC0000409`，日志无记录），一律用 r45。
+  - 真机验证：X99 页副标题 `mello · E5-2686 v4 · 36 核 · 121GB · V100 32G + 7900 XTX · N 小时`；两张 GPU 卡各自独立渲染；四块盘（系统盘/模型盘/ComfyUI/Strata盘）正常。
 
 ## 怎么接手
 
@@ -52,6 +61,12 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
 - 整页缩放用 **LayoutTransform** 勿改回 RenderTransform（scale<1 时设计格大于边框，RenderTransform 溢出被裁成 75% 内容）。
 - 多显示器真机截屏：VirtualScreen 原点可能为负（副屏在左），裁剪矩形必须 `rect - VirtualScreen.Location`；PS 截图先 `SetProcessDPIAware`，用 WinForms SystemInformation（System.Drawing.SystemInformation 在本机 PS 解析不到）。
 - 重启实例间隔 ≥2s：taskkill 后立即起新进程会撞单实例 Mutex（新实例弹「已在运行」卡死）；外部 ShowWindow 强恢隐藏窗口后 WPF automation peer 不复活，UIA 找不到控件，须正常启动。
+- **🔴 AMD 卡 sysfs 读不到指标 ≠ 权限问题，是 PCI runtime PM 把卡挂起了**（X99 侧 monitor.py 最大的坑）：空闲的 AMD 卡被内核 suspend 后，`gpu_busy_percent` / `temp1_input` / `power1_average` / `fan1_input` 全部返回 `Device or resource busy`（看着像读不到，实际是卡睡着了），而 `mem_info_vram_used/total` **不受影响**——所以典型症状是「显存能读、其它全是 --」。解法：读前把 `/sys/bus/pci/devices/<BDF>/power/control` 由 `auto` 写成 `on` 唤醒，读完写回 `auto`；该文件 root-only，要用 `sudo -n sh -c "echo on > ..."`（X99 的 mello 免密已配）。代码里是 `_wake_pci()` / `_release_pci()` / `_write_power_control()` + `_PCI_PM_CACHE` 策略缓存。
+- **AMD 的 hwmon 不在 `device/` 下，在 `device/hwmon/hwmonX/` 下**：`temp1_input`(毫摄氏度) / `power1_average`(微瓦) / `fan1_input`(RPM) 都要拼这层路径，直接 `cat device/temp1_input` 会报 No such file。只有 `gpu_busy_percent`、`mem_info_vram_*` 在 `device/` 根下。
+- **X99 虽是 headless，但跑着 `graphical.target` + tty2 的 gnome-shell 会话**（`/dev/dri/card1` 被 systemd/logind/gnome-shell 持有）→ AMD 卡**基本不会进入 runtime suspend**，`runtime_active_time` 涨得比墙钟还快。想让卡真省电得关桌面会话；否则 PCI 唤醒逻辑只是兜底，平时并不会被触发。验收该逻辑要用临时目录 mock sysfs（`_test_pm.py`），别指望真机自然挂起。
+- **AMD 的 7900XTX 是 `boot_vga=1` 显示主设备**（`fbcon: amdgpudrmfb (fb0) is primary device`），未接显示器也占着 sysfs 节点，`nvidia-smi` 里看不到它。
+- **发布新包时 exe 被占用会生成坏包**（r44 教训）：进程没退干净就 `dotnet publish` 到同目录，产物启动即崩 `0xC0000409` 且日志无任何记录（崩在 XAML 加载前）。发版前先 `Get-Process SystemMonitor | Stop-Process`，并一律发到**全新目录**。
+- **`SystemMonitor.sys` 是程序运行时自动释放的 WinRing0.sys**（OpenLibSys，LHM 读 MSR 用），不是病毒也不是病毒残留，出现在 release 目录属正常。它有 CVE-2020-14979 历史（同款文件多款工具被滥用），介意的话可换 `LibreHardwareMonitorLib` 的 WinRing0 替代实现或只在需要读 CPU 温度时按需加载。
 
 ## 目标机型
 

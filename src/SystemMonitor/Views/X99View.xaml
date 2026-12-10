@@ -14,7 +14,7 @@
                     <Border Style="{StaticResource H2Mark}" Background="{StaticResource Strata}"/>
                     <TextBlock Style="{StaticResource H2}">X99 远程</TextBlock>
                 </StackPanel>
-                <TextBlock x:Name="XSub" Style="{StaticResource Sub}">mello · E5-2686 v4 · 128GB · V100</TextBlock>
+                <TextBlock x:Name="XSub" Style="{StaticResource Sub}">mello · E5-2686 v4 · 128GB · V100 + 7900XTX</TextBlock>
             </StackPanel>
             <Border x:Name="XOnlineBd" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="7" Padding="8,4"
                     Background="{StaticResource OkSoft}" BorderBrush="{StaticResource OkLine}" BorderThickness="1">
@@ -87,7 +87,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="内存" FontSize="19" FontWeight="SemiBold"/>
-                                    <TextBlock Text="128GB DDR3 RDIMM · 四通道" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,3,0,0"/>
+                                    <TextBlock Text="128GB DDR3 1600 · 四通道 RDIMM" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,3,0,0"/>
                                 </StackPanel>
                                 <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" Background="{StaticResource Ram}" VerticalAlignment="Center"/>
                             </Grid>
@@ -115,43 +115,52 @@
                     </Grid>
                 </Border>
 
-                <!-- ===== GPU ===== -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                    <Grid>
-                        <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="-20,-20,0,-20"
-                                CornerRadius="14,0,0,14" Background="{StaticResource Gpu}"/>
-                        <StackPanel>
-                            <Grid Margin="0,0,0,16">
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock x:Name="GpuName" Text="GPU 0 · Tesla V100 32G" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" Background="{StaticResource Gpu}" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid Style="{StaticResource X99Ring}">
-                                    <ctl:RingGauge x:Name="GpuRing" Stroke="{StaticResource Gpu}" Max="100"/>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="GpuNum" Style="{StaticResource BigNum}" FontSize="24" Text="--"/>
-                                        <TextBlock Text="% 利用" FontSize="12" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                <!-- ===== GPU（逐卡一张卡，X99 现在是 V100 + 7900XTX 双卡） ===== -->
+                <ItemsControl x:Name="GpusList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                                <Grid>
+                                    <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="-20,-20,0,-20"
+                                            CornerRadius="14,0,0,14" Background="{StaticResource Gpu}"/>
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,16">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border CornerRadius="5" Padding="6,2" Margin="0,0,9,0" VerticalAlignment="Center"
+                                                        Background="{StaticResource Bg0}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                                                    <TextBlock Text="{Binding Vendor}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                               Foreground="{StaticResource Gpu}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" Background="{StaticResource Gpu}" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                            <Grid Style="{StaticResource X99Ring}">
+                                                <ctl:RingGauge Stroke="{StaticResource Gpu}" Max="100" Value="{Binding Util, FallbackValue=0}"/>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource BigNum}" FontSize="24"
+                                                               HorizontalAlignment="Center"
+                                                               Text="{Binding Util, StringFormat={}{0:0}, TargetNullValue=--}"/>
+                                                    <TextBlock Text="% 利用" FontSize="12" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <StackPanel Style="{StaticResource X99Detail}">
+                                                <Grid Margin="0,0,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="显存" Style="{StaticResource Label}"/><TextBlock Text="{Binding Vram}" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Gpu}"/></Grid>
+                                                <ProgressBar Style="{StaticResource Bar}" Foreground="{StaticResource VramGrad}" Value="{Binding VramPct, FallbackValue=0}" Margin="0,0,0,10"/>
+                                                <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="温度" Style="{StaticResource Label}"/><TextBlock Text="{Binding Temp}" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
+                                                <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="功耗" Style="{StaticResource Label}"/><TextBlock Text="{Binding Power}" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
+                                                <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="风扇" Style="{StaticResource Label}"/><TextBlock Text="{Binding Fan}" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
+                                            </StackPanel>
+                                        </Grid>
                                     </StackPanel>
                                 </Grid>
-                                <StackPanel Style="{StaticResource X99Detail}">
-                                    <Grid Margin="0,0,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="显存" Style="{StaticResource Label}"/><TextBlock x:Name="GpuVram" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Gpu}"/></Grid>
-                                    <ProgressBar x:Name="GpuVramBar" Style="{StaticResource Bar}" Foreground="{StaticResource VramGrad}" Margin="0,0,0,10"/>
-                                    <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="温度" Style="{StaticResource Label}"/><TextBlock x:Name="GpuTemp" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
-                                    <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="功耗" Style="{StaticResource Label}"/><TextBlock x:Name="GpuPower" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
-                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="风扇" Style="{StaticResource Label}"/><TextBlock x:Name="GpuFan" Grid.Column="1" Style="{StaticResource Value}"/></Grid>
-                                </StackPanel>
-                            </Grid>
-                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="利用率 · 近 60s" FontSize="12" Foreground="{StaticResource Faint}"/><TextBlock x:Name="GpuSparkVal" Grid.Column="1" FontSize="12" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Dim}"/></Grid>
-                                    <ctl:Sparkline x:Name="GpuSpark" Height="40" Stroke="{StaticResource Gpu}" Min="0" Max="100"/>
-                                </StackPanel>
                             </Border>
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- ===== 磁盘 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">

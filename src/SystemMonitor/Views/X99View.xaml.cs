@@ -136,7 +136,8 @@ public partial class X99View : UserControl
         if (on && !_pulse) { UiAnim.Pulse(XOnlinePd, (DropShadowEffect)FindResource("GlowOk")); _pulse = true; }
         if (!on && _pulse) { UiAnim.StopPulse(XOnlinePd); _pulse = false; }
 
-        XSub.Text = $"{s.Host} · E5-2686 v4 · 128GB · V100 · {s.Uptime}";
+        // 副标题按实况拼：CPU 型号 / 内存 / 显卡数量与型号，不再写死「128GB · V100」。
+        XSub.Text = BuildSub(s);
 
         var alert = s.Alerts.Count > 0 ? string.Join(" · ", s.Alerts) : "";
         if (alert != _alertText) { _alertText = alert; _alertDismissed = false; }
@@ -161,17 +162,6 @@ public partial class X99View : UserControl
         MemSparkVal.Text = s.MemPct is null ? "--" : $"{s.MemPct:0}%";
         MemSpark.Values = x.HistMem.ToArray();
 
-        GpuName.Text = s.GpuName;
-        GpuRing.Value = s.GpuUtil ?? 0;
-        GpuNum.Text = s.GpuUtil is null ? "--" : $"{s.GpuUtil:0}";
-        GpuVram.Text = s.GpuVram;
-        GpuVramBar.Value = s.GpuVramPct ?? 0;
-        GpuTemp.Text = s.GpuTemp;
-        GpuPower.Text = s.GpuPower;
-        GpuFan.Text = s.GpuFan;
-        GpuSparkVal.Text = s.GpuUtil is null ? "--" : $"{s.GpuUtil:0}%";
-        GpuSpark.Values = x.HistGpu.ToArray();
-
         RefreshModels();
 
         XidVal.Text = s.Xid is null ? "--" : $"{s.Xid}";
@@ -181,10 +171,46 @@ public partial class X99View : UserControl
         if (!ReferenceEquals(s, _lastSnap))
         {
             _lastSnap = s;
+            GpusList.ItemsSource = s.Gpus;
             DisksList.ItemsSource = s.Disks;
             ServicesList.ItemsSource = s.Services;
             DockerGroups.ItemsSource = s.DockerGroups;
             ContainersList.ItemsSource = s.Containers;
         }
+    }
+
+    /// <summary>页头副标题：主机 · CPU 型号 · 内存 · 显卡清单 · 运行时长。</summary>
+    private static string BuildSub(X99Snapshot s)
+    {
+        var bits = new List<string> { s.Host };
+
+        // CPU：x99mon 给的是「18 核」这种短串，前面补上型号更像个身份说明。
+        if (!string.IsNullOrWhiteSpace(s.CpuCores) && s.CpuCores != "--")
+            bits.Add($"E5-2686 v4 · {s.CpuCores}");
+        else
+            bits.Add("E5-2686 v4");
+
+        // 内存总量从「已用/总量 GB」里拆出来，拿不到就退化成写死值。
+        var mem = System.Text.RegularExpressions.Regex.Match(s.MemUsedTotal ?? "", @"(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)");
+        bits.Add(mem.Success ? $"{(int)Math.Round(double.Parse(mem.Groups[2].Value))}GB" : "128GB");
+
+        // 显卡：短名 + 显存，两张卡就写两张。
+        if (s.Gpus.Count > 0)
+            bits.Add(string.Join(" + ", s.Gpus.Select(g => ShortGpu(g.Name))));
+        else
+            bits.Add("无显卡");
+
+        bits.Add(s.Uptime);
+        return string.Join(" · ", bits.Where(b => !string.IsNullOrWhiteSpace(b)));
+    }
+
+    /// <summary>「Tesla V100 32G (PG500-216)」→「V100 32G」；AMD 卡保留「7900 XTX」。</summary>
+    private static string ShortGpu(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "GPU";
+        var n = System.Text.RegularExpressions.Regex.Replace(name, @"\s*\([^)]*\)", "").Trim();
+        n = n.Replace("Tesla ", "").Replace("NVIDIA ", "").Replace("GeForce ", "");
+        var m = System.Text.RegularExpressions.Regex.Match(n, @"(V100\s*\d*G|RTX\s*\d+\s*\w*|\d{4}\s*XTX?|A\d{4})");
+        return m.Success ? m.Groups[1].Value.Trim() : n;
     }
 }

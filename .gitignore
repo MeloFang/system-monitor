@@ -14,6 +14,9 @@ _bak-*/
 # 截图/裁切临时产物
 tools/shot/out*/
 tools/shot/*.png
+tools/shot/r44shots*/
+tools/shot/r45*/
+tools/shot/verify_*/
 tools/*/bin/
 tools/*/obj/
 *.bak_spark
