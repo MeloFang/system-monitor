@@ -31,6 +31,51 @@ public sealed class X99Group
     public string Count { get; set; } = "";
 }
 
+/// <summary>主板 SuperIO 上一路风扇（机箱/CPU 风扇）。</summary>
+public sealed class X99Fan
+{
+    public int Ch { get; set; }
+    public int? PwmPct { get; set; }
+
+    private int _rpm;
+    public int Rpm
+    {
+        get => _rpm;
+        set
+        {
+            _rpm = value;
+            // 计算属性会被 WPF 反复求值（每次布局/滚动都读），放在 set 里算一次。
+            RpmPct = Math.Min(100.0, value / 2200.0 * 100.0);
+            Noisy = value >= 1200;
+        }
+    }
+
+    /// <summary>转速占比（按 2200 RPM 满量程估算），给进度条用。</summary>
+    public double RpmPct { get; private set; }
+    /// <summary>明显偏吵（≥1200 RPM），UI 用它换色。</summary>
+    public bool Noisy { get; private set; }
+
+    public string Channel => "风扇 fan" + Ch.ToString(CultureInfo.InvariantCulture);
+    public string RpmText => Rpm > 0 ? Rpm.ToString(CultureInfo.InvariantCulture) + " RPM" : "停转";
+    public string DutyText => PwmPct is null ? "占空比 --" : "占空比 " + PwmPct.Value.ToString(CultureInfo.InvariantCulture) + "%";
+}
+
+/// <summary>主板 SuperIO 摘要：CPU 温度 + 真在转的风扇。</summary>
+public sealed class X99Board
+{
+    public string Chip { get; set; } = "";
+    public int? CpuTemp { get; set; }
+    public int? SysTemp { get; set; }
+    public List<X99Fan> Fans { get; set; } = new();
+
+    public int MaxRpm => Fans.Count == 0 ? 0 : Fans.Max(f => f.Rpm);
+    public bool HasFan => Fans.Count > 0;
+    /// <summary>风扇在高速转但 CPU 很凉 → BIOS 曲线起步点太高，就是噪音源。</summary>
+    public bool IsNoiseSuspect => MaxRpm >= 1200 && CpuTemp is >= 0 and <= 40;
+    public string CpuTempText => CpuTemp is null ? "--" : CpuTemp.Value + "°C";
+    public string SysTempText => SysTemp is null ? "--" : SysTemp.Value + "°C";
+}
+
 /// <summary>一张显卡。字段全可空 → UI 显示 "--"（AMD 读不到的风扇/温度就是 null）。</summary>
 public sealed class X99Gpu
 {
@@ -69,6 +114,9 @@ public sealed class X99Snapshot
 
     /// <summary>本机全部显卡（NVIDIA 在前、AMD 在后，与 x99mon 的 index 一致）。</summary>
     public List<X99Gpu> Gpus { get; set; } = new();
+
+    /// <summary>主板 SuperIO 摘要（CPU 温度 + 机箱风扇）。null = 没驱动/旧版采集脚本。</summary>
+    public X99Board? Board { get; set; }
 
     // ---- 兼容旧视图的单卡快捷属性：取 0 号卡 ----
     private X99Gpu? First => Gpus.Count > 0 ? Gpus[0] : null;
@@ -192,6 +240,37 @@ public static class X99HtmlParser
             var fm = Regex.Match(gs, @"风扇\s*([^·]+)"); if (fm.Success) gpu.Fan = fm.Groups[1].Value.Trim();
 
             s.Gpus.Add(gpu);
+        }
+
+        // 主板：CPU 温度卡 + 每路风扇一张卡。跟 GPU 卡长得像，但 .k 是「主板 · CPU 温度」
+        // 或「风扇 fanN」，所以单独扫，不能混进上面的 GPU 分支。
+        // .v 里夹着 <span class="vs">°C</span>，必须用 (.*?) 而不是 [^<]*，
+        // 否则连后面的 </div> 都匹配不上，整块解析静默失败。
+        var bm = Regex.Match(html, @"<div class=""k"">主板 · CPU 温度(?:<span class=""sd""[^>]*>([^<]*)</span>)?</div>\s*<div class=""v"">(.*?)</div>\s*<div class=""s"">([^<]+)</div>", RegexOptions.Singleline);
+        if (bm.Success)
+        {
+            var board = new X99Board { Chip = Strip(bm.Groups[1].Value) };
+            // Strip 之后是「20°C」，直接 int.TryParse 会失败，先抠数字。
+            var ctm = Regex.Match(Strip(bm.Groups[2].Value), @"(-?\d+)");
+            board.CpuTemp = ctm.Success ? int.Parse(ctm.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+            // 「机箱内温 14°C ｜ SuperIO nct6798」
+            var st = Regex.Match(Strip(bm.Groups[3].Value), @"机箱内温\s*(-?\d+)\s*°C");
+            if (st.Success && int.TryParse(st.Groups[1].Value, out var sv)) board.SysTemp = sv;
+
+            foreach (Match fm in Regex.Matches(html,
+                @"<div class=""k"">风扇 fan(\d+)</div><div class=""v"">(\d+)<span class=""vs""> RPM</span></div>.*?<div class=""s"">占空比\s*(\d+)%</div>",
+                RegexOptions.Singleline))
+            {
+                board.Fans.Add(new X99Fan
+                {
+                    Ch = int.Parse(fm.Groups[1].Value, CultureInfo.InvariantCulture),
+                    Rpm = int.Parse(fm.Groups[2].Value, CultureInfo.InvariantCulture),
+                    PwmPct = int.TryParse(fm.Groups[3].Value, out var pw) ? pw : null,
+                });
+            }
+            // 转速高的排前面，扫一眼就看到最吵的那路
+            board.Fans.Sort((a, b) => b.Rpm.CompareTo(a.Rpm));
+            s.Board = board;
         }
 
         foreach (Match sv in Regex.Matches(html, @"<div class=""row""><span>([^<]+)<span class=""sd"">([^<]*)</span></span><span><span class=""m""[^>]*>([^<]+)</span>\s*<span class=""(up|down)"">([^<]+)</span></span></div>", RegexOptions.Singleline))

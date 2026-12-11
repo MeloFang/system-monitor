@@ -177,6 +177,22 @@ public partial class X99View : UserControl
             DockerGroups.ItemsSource = s.DockerGroups;
             ContainersList.ItemsSource = s.Containers;
         }
+
+        // 主板：采集脚本没这版（或 nct6775 没加载）就整块收起来，别显示一张空卡。
+        var b = s.Board;
+        if (b is null || !b.HasFan)
+        {
+            BoardCard.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            BoardCard.Visibility = Visibility.Visible;
+            BoardChip.Text = string.IsNullOrWhiteSpace(b.Chip) ? "SuperIO" : $"SuperIO · {b.Chip}";
+            BoardCpuTemp.Text = b.CpuTempText;
+            BoardSysTemp.Text = b.SysTempText;
+            BoardFansList.ItemsSource = b.Fans;
+            BoardNoiseHint.Visibility = b.IsNoiseSuspect ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     /// <summary>页头副标题：主机 · CPU 型号 · 内存 · 显卡清单 · 运行时长。</summary>

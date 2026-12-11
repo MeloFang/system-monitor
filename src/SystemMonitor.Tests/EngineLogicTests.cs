@@ -314,4 +314,45 @@ public class EngineLogicTests
             try { Directory.Delete(dir, true); } catch { }
         }
     }
+
+    [Fact]
+    public void X99HtmlParser_Reads_Board_Fans_And_Cpu_Temp()
+    {
+        // .v / .k 里都夹着 <span>，用 [^<]* 会整块解析失败 —— 这个用例专门锁住这点。
+        const string html = """
+            <div class="card"><div class="k">GPU 1 ｜ Radeon RX 7900 XTX 24G<span class="sd">· AMD</span></div>
+            <div class="v">0 <span class="vs">利用率</span></div><div class="s">227/24560 MiB · 23°C · 3.0 W · 风扇 0 RPM</div></div>
+            <div class="card"><div class="k">主板 · CPU 温度<span class="sd">nct6798</span></div>
+            <div class="v">20<span class="vs">°C</span></div><div class="s">机箱内温 15°C ｜ SuperIO nct6798</div></div>
+            <div class="card"><div class="k">风扇 fan2</div><div class="v">1546<span class="vs"> RPM</span></div>
+            <div style="height:8px;background:rgba(255,255,255,.12)"><div style="width:70%"></div></div>
+            <div class="s">占空比 68%</div></div>
+            """;
+
+        var s = X99HtmlParser.Parse(html);
+
+        Assert.NotNull(s.Board);
+        var b = s.Board!;
+        Assert.Equal("nct6798", b.Chip);
+        Assert.Equal(20, b.CpuTemp);
+        Assert.Equal(15, b.SysTemp);
+        Assert.Equal(1546, b.MaxRpm);
+        Assert.True(b.HasFan);
+        // CPU 才 20°C 风扇却 1546 RPM —— 该判成噪音源
+        Assert.True(b.IsNoiseSuspect);
+
+        var f = Assert.Single(b.Fans);
+        Assert.Equal(2, f.Ch);
+        Assert.Equal("1546 RPM", f.RpmText);
+        Assert.Equal(68, f.PwmPct);
+        Assert.True(f.Noisy);
+    }
+
+    [Fact]
+    public void X99HtmlParser_Board_Is_Null_When_Section_Missing()
+    {
+        // 旧版采集脚本 / nct6775 没加载 —— 不能凭空造一块全 0 的主板卡。
+        var s = X99HtmlParser.Parse("<div class=\"card\"><div class=\"k\">CPU 占用</div><div class=\"v\">5%</div><div class=\"s\">0.1</div></div>");
+        Assert.Null(s.Board);
+    }
 }

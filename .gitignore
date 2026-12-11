@@ -20,3 +20,4 @@ tools/shot/verify_*/
 tools/*/bin/
 tools/*/obj/
 *.bak_spark
+shots-*/

@@ -162,6 +162,68 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <!-- ===== 主板风扇 / 温度（SuperIO）=====
+                     GPU 卡上的「风扇」只管显卡自己；真正持续吵人的机箱/CPU 风扇在主板
+                     SuperIO 上，之前整块没监控，所以出现过「读数全正常但耳朵很吵」。
+                     Board 为 null（旧采集脚本 / 没加载 nct6775）时整块隐藏。 -->
+                <Border x:Name="BoardCard" Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="Collapsed">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="主板 · 风扇与温度" FontSize="19" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="BoardChip" Text="SuperIO" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <Border x:Name="BoardNoiseHint" Grid.Column="1" VerticalAlignment="Center" Visibility="Collapsed"
+                                    CornerRadius="6" Padding="9,4" Background="{StaticResource Bg0}"
+                                    BorderBrush="{StaticResource Warn}" BorderThickness="1">
+                                <TextBlock Text="噪音源" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Warn}"/>
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="CPU 温度" Style="{StaticResource Label}"/>
+                            <TextBlock x:Name="BoardCpuTemp" Grid.Column="1" Style="{StaticResource Value}" Foreground="{StaticResource Cpu}"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="机箱内温" Style="{StaticResource Label}"/>
+                            <TextBlock x:Name="BoardSysTemp" Grid.Column="1" Style="{StaticResource Value}"/>
+                        </Grid>
+
+                        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                            <ItemsControl x:Name="BoardFansList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,12">
+                                            <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Channel}" FontSize="13" Foreground="{StaticResource Dim}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding RpmText}" FontFamily="{StaticResource MonoFont}"
+                                                           FontSize="13" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Noisy}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Warn}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                            <!-- 这里刻意不用 ProgressBar：Bar 样式是 PART_Track/PART_Indicator
+                                                 双 Border 模板，塞进「DataTemplate > StackPanel > Grid > Border
+                                                 嵌套 ItemsControl」后，截图走 RenderTargetBitmap 时会
+                                                 0xC0000409 栈溢出（实测三次复现）。纯文本反而更清楚。 -->
+                                            <TextBlock Text="{Binding DutyText}" FontSize="11" Foreground="{StaticResource Faint}" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 <!-- ===== 磁盘 ===== -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>
