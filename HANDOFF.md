@@ -5,7 +5,9 @@
 ## 这程序是什么
 
 Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 本地模型引擎控制枢纽**。
-首页三卡 → 硬件监控视图（圆环三卡 + GPU 显存行 + CPU/GPU 并排曲线）/ 模型引擎视图（Ollama/Strata 合一：摘要条、分段启停、切换互斥、停止+撤销、模型加载、指标、调用助手；**所有切换/加载先弹模态确认面板，点确认才执行**）。**首页第三卡「远程监控」→ X99 第四视图**（mello：CPU/内存/GPU 环+曲线、磁盘、服务端口、Docker、内核事件；5s 轮询 http://mello.local:8077/，UseProxy=false，离线降级 "--"；**内含远程模型引擎卡**：5s 拉 mello:8888 `/api/models`，点「启动」走模态确认 → `/api/switch/{name}`，互斥切换、busy 态、toast）。
+首页三卡 → 硬件监控视图（圆环三卡 + GPU 显存行 + CPU/GPU 并排曲线）/ 模型引擎视图（**单引擎 RustingStrata**：摘要条、停止、模型加载、指标、调用助手；**加载先弹模态确认面板，点确认才执行**）。**首页第三卡「远程监控」→ X99 第四视图**（mello：CPU/内存/GPU 环+曲线、磁盘、服务端口、Docker、内核事件；5s 轮询 http://mello.local:8077/，UseProxy=false，离线降级 "--"；**内含远程模型引擎卡**：5s 拉 mello:8888 `/api/models`，点「启动」走模态确认 → `/api/switch/{name}`，互斥切换、busy 态、toast）。
+
+> r49（2026-12-18）：本机 Ollama 已卸载，引擎页从「Ollama / Strata 双栏互斥切换」改为单引擎，`EngineKind` 及相关的 Ollama 代码/资源全部删除。详见「做到哪一步」最后一节。
 
 **明确不做**：模型拉取、风扇/性能模式/灯效（历史已删）、Python/浏览器/HTTP 代理（网页方案作废）。
 
@@ -43,17 +45,41 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
   - **包：release-r45/SystemMonitor.exe**（自包含单文件 155,183,301 B），桌面 `SystemMonitor.exe.lnk` 已指向 r45。**r44 是坏包**（发布时 exe 被占用，启动即崩 `0xC0000409`，日志无记录），一律用 r45。
   - 真机验证：X99 页副标题 `mello · E5-2686 v4 · 36 核 · 121GB · V100 32G + 7900 XTX · N 小时`；两张 GPU 卡各自独立渲染；四块盘（系统盘/模型盘/ComfyUI/Strata盘）正常。
 
+- **2026-12-18 r48：第二引擎从 llama.cpp 换成 RustingStrata**。主人当天把 `E:\llama.cpp`（18G）与 `WindowsApps\llama.exe` 全删了，装 RustingStrata 1.8.6 到 `%LOCALAPPDATA%\Programs\RustingStrata\rustingstrata.exe`，模型搬到 `E:\Strata-Models\Qwen4-35B-A3B\`。面板原来的「启动引擎」直接失效（路径全不存在），本次同步：
+  - `EngineTypes.cs`：`DisplayName(Strata)` → **RustingStrata**；新增 `StrataListenAddr = "127.0.0.1:8086"`（见下方坑）。
+  - `EngineControlService.cs`：`StrataExePath` 指新 exe；`StrataModelsDir` → `E:\Strata-Models`；`LaunchStrata()` 拼 `serve --gpu --model … --ctx 524288 --kv q8 --mtp 1 --threads 4 --addr … --alias … --usage-log …`（12-18 实测最优点，122.9 tok/s，比 llama.cpp 128K 的 44.6 快 2.0×）；停止改 `taskkill /F /IM rustingstrata.exe`；删掉 `CudaBinDir`/PATH 注入（不再需要）。
+  - **MTP 自动降级**：`SupportsMtp()` 按文件名排除已知被裁的量化（heretic / `i1-`+`abliterated`）；万一仍被拒（`missing tensor blk.NN.attn_q.weight`），`StartAsync` 检测到子进程退出去掉 `--mtp` 重起一次。`WaitReadyAsync` 新增 `watch` 参数，进程一死立刻返回，不再干等 240 秒。
+  - **指标口径换了**：RustingStrata 的 stdout 只有启动行 + 每请求一行 `done:`（含 decode/prefill tok/s），没有逐字 tick。改用引擎自带的 `--usage-log`（每请求一行 JSON：`prompt_tokens` / `cached_tokens` / `completion_tokens` / `prefill_ms` / `decode_ms`），落 `%LOCALAPPDATA%\SystemMonitor\logs\strata-usage.jsonl`。`StrataLogParser.TryParseUsageLine()`（JSON）+ `TryParseStrataDoneLine()`（stdout 兜底）+ `TryParseStrataSettingsCtx()`（`settings: ctx 524288` → 上下文上限）。`MetricsService` 优先读 JSONL，读不到退回 stdout；llama.cpp 的两行拼接逻辑留作旧格式兼容。
+  - `CallHelpProvider`：删掉 `strata connect opencode`（1.8.6 没这命令），补 Anthropic `/v1/messages`、opencode provider JSON、`usage.prompt_tokens_details.cached_tokens` / `timings.predicted_per_second` 说明。
+  - UI 文案：分段标签 / 模型管理标题 / 确认框 / 空目录提示全部 llama.cpp → RustingStrata，副标题改「E:\Strata-Models · … · 512K / KV q8 / MTP」。
+  - **单测 29/29 绿**（新增 5 个 RustingStrata 用例，用的是 12-18 真机抓的 done 行与 usage 行原文）。真机验证：8086 `n_ctx: 524288`，两轮请求 usage-log 正常追加（第二轮 `cached_tokens: 13` 走缓存路径）。
+- **2026-12-18 r49：Ollama 彻底退出，引擎页改单引擎**。起因：主人当天把 Ollama 三个模型删光（`bge-m3` / `qwythos-9b:256k` / `pdurlej/qwythos-9b-claude-mythos-5-1m`，共释放约 7.5GB），Ollama 程序本身也已卸载（`%LOCALAPPDATA%\Programs\Ollama` 不存在、PATH 无、无进程、11434 无监听）。面板原先的「Ollama / RustingStrata 双栏互斥切换」整套失效，本次按「彻底删掉、改单引擎」重构：
+  - **删掉的概念**：`EngineKind` 枚举整个删除；`EngineInfo.Endpoint(kind)` / `DisplayName(kind)` 改成单值 `EngineInfo.Endpoint` / `DisplayName` / `ListenAddr`。
+  - **EngineControlService**：双 `Runtime` 字典 → 单组字段；删 `OllamaExePath`、`ListOllamaModelsAsync`、`LoadOllamaModelAsync`、`LastOllamaDone`、`Active` 属性、`SwitchAsync`、「先停另一个 + 互斥」分支、`StartAsync(kind,…)` 的 kind 参数（现为 `StartAsync(model, silent)`）、`StopAsync()` 无参。保留 `WaitVramReleasedAsync()`（重启前防 OOM，仍走 `VramGate`）。
+  - **删除文件** `Core/Engines/OllamaJson.cs`（tags/ps/done 解析器，无调用方）。
+  - **EngineState**：删 `Active` / `OllamaModel` 字段（旧 json 里这两个键被自然忽略，不需迁移；新增单测锁住这点）。
+  - **UI**：`EngineView.xaml` 去掉分段标签（`SegOllama`/`SegStrata`）与「切换 ⇄」按钮，只留「停止」；Ollama 模型列表 / 一键启动整块删除；引擎色统一 Strata 淡靛。首页引擎卡、顶栏徽标、X99「启动」按钮改 `Ollama` → `Strata` 色。`App.xaml` 删 `Ollama`/`OllamaSoft`/`GlowOllama`/`BtnOllama`/`DarkList` 五个资源；`HomeCardX99` 悬停色改用 `Gpu`（原来借的是 Strata）。
+  - **MetricsService**：删 `OllamaTok` / `OllamaPromptTok`；`History` 删 `OllamaTok` 曲线缓冲（sparkline 只用 `StrataTok`）。
+  - `CallHelpProvider.For(kind, model)` → `For(model)`，只剩 RustingStrata 的七段（OpenAI /v1、图形客户端、Anthropic /v1/messages、curl、Python、opencode、Claude Code、usage 字段）。
+  - **单测 31/31 绿**（删 2 个 Ollama 用例，新增 `EngineState_Ignores_Legacy_Ollama_Keys` / `EngineInfo_ListenAddr_Has_No_Scheme`）。
+  - 真机验证（截图 `shots-r49/`）：引擎页宽/窄/长三档都只显示 RustingStrata；`/v1/models` 读到 `Qwen4-35B-A3B-UD-IQ4_XS`、`n_ctx=524288`；指标 44.2 tok/s 生成 / 26.2 tok/s 输入 / 41% 缓存命中；首页引擎卡显示「RUSTINGSTRATA 引擎 · 运行中」。
+- **2026-12-18 r49 已打包**：`release-r49/SystemMonitor.exe`（自包含单文件 **155,164,357 B**，SHA256 `B52C5B03BD17DBD0A806B83BC46E66244B7924218738F91C963B8162498135A8`）。桌面 `SystemMonitor.exe.lnk` 已指向 r49。发布前确认无 SystemMonitor 进程占用（r44 坏包教训），产物试启动 12s 存活、日志正常、无新 crash 文件。
+- 待主人：r48 未单独打包（其改动已包含在 r49 里）。
+
 ## 怎么接手
 
 1. 读 PRODUCT.md / AGENTS.md / GLOSSARY.md / PLAN.md。
 2. 构建/测试/发布命令见 AGENTS.md；真机启动必须 `Start-Process -WindowStyle Normal`。
 3. UI 自动化脚本在 `C:\Users\Administrator\AppData\Local\Temp\sm-nav.ps1 / sm-e2e.ps1 / sm-e2e2.ps1 / sm-strata.ps1`（需 UTF-8 BOM；UIA 窗口挑 ClassName=Window）。
-4. 引擎状态文件：`%LOCALAPPDATA%\SystemMonitor\logs\engine-state.json`；引擎子进程日志同目录 ollama-serve.log / strata-launch.log。
+4. 引擎状态文件：`%LOCALAPPDATA%\SystemMonitor\logs\engine-state.json`；引擎子进程日志同目录 ollama-serve.log / **strata-serve.log**（+ strata-usage.jsonl 指标）。
 
 ## 关键注意事项（踩过的坑）
 
 - LHM/NVML 非线程安全 → 采集重入锁勿删。
-- Strata 只认 `--family/--model/--data-dir`；裸 gguf `--model-path` 被拒。
+- **Strata 只认 `--model <gguf>`**（12-18 起是 RustingStrata 1.8.6，不是老的 Strata）：`serve --gpu --model <首片gguf> --ctx N --kv q8|f16 --mtp 1 --addr host:port`。老 Strata 的 `--family/--model/--data-dir` 已经不用了。
+- **`--addr` 只能写 `host:port`，不能带 `http://`**：写 `--addr http://127.0.0.1:8086` 会报 `error: 不知道这样的主机 (os error 11001)` 并秒退。HTTP 客户端那边才要 `http://` 前缀，两者别混（代码里 `StrataEndpoint` 带协议头给客户端用，`StrataListenAddr` 给引擎用）。
+- **`--mtp 1` 不是所有 GGUF 都吃得下**：被裁掉 MTP/NextN 层的量化（如 `…heretic.i1-Q4_K_M`）会报 `missing tensor blk.32.attn_q.weight` 直接拒绝加载。面板有自动去掉 MTP 重试的兜底，但手写命令行时要注意。
+- **RustingStrata 的 stdout 没有逐字 tick**：只有启动行与每请求一行 `done: … decode X tok/s, prefill Y tok/s`。想要结构化数据用 `--usage-log <jsonl>`，别去正则那条 `in 1.04 s`（那是 decode 总耗时，不是 token 数）。
 - 起子进程清代理；HttpClient 用 UseProxy=false。
 - PS 5.1 无 BOM 脚本中文乱码；隐藏控制台父进程启动 GUI 会被 Windows 降级最小化→缩托盘「消失」；自动化启动用 `Start-Process explorer.exe <exe>` 拿前台，或 EnumWindows 找 -25600 隐藏句柄恢复（强恢后 WPF 不重绘会黑屏，须正常启动）。
 - 另一个 WorkBuddy 会话可能同时在调 Strata；真机测引擎前先探端口 8080/11434，避免互斥冲突。

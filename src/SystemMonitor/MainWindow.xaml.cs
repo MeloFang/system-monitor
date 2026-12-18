@@ -316,11 +316,6 @@ public partial class MainWindow : Window
             SensorSnapshot snap = await Task.Run(() => Hub.Sensors.Collect());
             Hub.Latest = snap;
             Hub.Metrics.Tick();
-            if (Hub.Engines.LastOllamaDone is { } d)
-            {
-                Hub.Metrics.OllamaTok = d.Tok;
-                Hub.Metrics.OllamaPromptTok = d.PromptTok;
-            }
             Hub.Hist.Push(snap, Hub.Engines, Hub.Metrics);
             Hub.RaiseTick();
 
@@ -333,7 +328,7 @@ public partial class MainWindow : Window
             if (hw && !_hwPulse) { UiAnim.Pulse(SensorPd, (DropShadowEffect)FindResource("GlowOk")); _hwPulse = true; }
             if (!hw && _hwPulse) { UiAnim.StopPulse(SensorPd); _hwPulse = false; }
 
-            var act = Hub.Engines.Active;
+            var st = Hub.Engines.Status();
             if (Hub.Engines.IsBusy)
             {
                 // 启动/停止进行中：顶栏徽标琥珀呼吸，一眼可见「正在启动」
@@ -346,16 +341,10 @@ public partial class MainWindow : Window
             else
             {
                 if (_busyPulse) { UiAnim.StopPulse(EngineDot); _busyPulse = false; }
-                EngineBadgeText.Text = act is null ? "无" : EngineInfo.DisplayName(act.Value);
-                // 资源 key 用 "Strata"（色板里没有叫 llama.cpp 的资源）；显示名仍由 EngineInfo.DisplayName 给出
-                EngineBadgeText.Foreground = (Brush)FindResource(act switch
-                {
-                    EngineKind.Ollama => "Ollama",
-                    EngineKind.Strata => "Strata",
-                    _ => "Text",
-                });
-                if (act is not null && !_engPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
-                if (act is null)
+                EngineBadgeText.Text = st.Running ? EngineInfo.DisplayName : "无";
+                EngineBadgeText.Foreground = (Brush)FindResource(st.Running ? "Strata" : "Text");
+                if (st.Running && !_engPulse) { UiAnim.Pulse(EngineDot, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
+                if (!st.Running)
                 {
                     if (_engPulse) { UiAnim.StopPulse(EngineDot); _engPulse = false; }
                     EngineDot.Fill = (Brush)FindResource("Faint");
@@ -365,8 +354,8 @@ public partial class MainWindow : Window
 
             if (++_uiLogCount % 30 == 1)
                 AppLog.Info(string.Format(CultureInfo.InvariantCulture,
-                    "UI输出: GpuTemp={0} GpuMemUsed={1} active={2}",
-                    snap.GpuTemp, snap.GpuMemUsed, act));
+                    "UI输出: GpuTemp={0} GpuMemUsed={1} engine={2}",
+                    snap.GpuTemp, snap.GpuMemUsed, st.Running));
         }
         catch (Exception ex)
         {

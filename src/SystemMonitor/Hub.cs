@@ -31,14 +31,13 @@ public static class Hub
 public sealed class History
 {
     public readonly List<double> CpuTemp = new(), CpuLoad = new(), GpuTemp = new(), GpuLoad = new(),
-        OllamaTok = new(), StrataTok = new();
+        StrataTok = new();
 
     public void Push(SensorSnapshot s, EngineControlService e, MetricsService m)
     {
         Add(CpuTemp, s.CpuTemp); Add(CpuLoad, s.CpuLoad);
         Add(GpuTemp, s.GpuTemp); Add(GpuLoad, s.GpuLoad);
-        Add(OllamaTok, e.Status(EngineKind.Ollama).Running ? (m.OllamaTok ?? 0) : 0);
-        Add(StrataTok, e.Status(EngineKind.Strata).Running ? (m.StableGenTok ?? 0) : 0);
+        Add(StrataTok, e.Status().Running ? (m.StableGenTok ?? 0) : 0);
     }
 
     private static void Add(List<double> buf, double? v)

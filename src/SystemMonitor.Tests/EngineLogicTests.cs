@@ -1,4 +1,4 @@
-using SystemMonitor.Core.Engines;
+﻿using SystemMonitor.Core.Engines;
 using Xunit;
 
 namespace SystemMonitor.Tests;
@@ -30,28 +30,117 @@ public class EngineLogicTests
         Assert.Null(StrataLogParser.TryParseServeLine(""));
     }
 
+    // 2026-12-18 从 RustingStrata 1.8.6 实抓的 serve 输出（--usage-log 同源）
+    private const string RealRustingDoneLine =
+        "[08:46:35] done: key=open model=Qwen4-35B-A3B prompt=30 tok (0 cached) -> 64 tok in 1.04 s, decode 61.8 tok/s, prefill 32.6 tok/s, expert hit rate 86.3%, MTP drafts accepted 27/37 (73.0%), finish=length";
+
+    [Fact]
+    public void StrataLogParser_Parses_RustingStrata_Done_Line()
+    {
+        var m = StrataLogParser.TryParseStrataDoneLine(RealRustingDoneLine);
+        Assert.NotNull(m);
+        Assert.Equal(30, m!.PromptTokens);
+        Assert.Equal(0, m.Reused);
+        Assert.Equal(30, m.Read);
+        Assert.Equal(32.6, m.PromptTokPerSec, 1);
+        Assert.Equal(64, m.Generated);
+        Assert.Equal(61.8, m.GenTokPerSec, 1);
+        Assert.Equal(1.04, m.GenMs / 1000, 2);
+        Assert.True(m.GenStable);
+    }
+
+    [Fact]
+    public void StrataLogParser_Rusting_Done_Line_Reads_Cached_Tokens()
+    {
+        const string line =
+            "[09:10:02] done: key=open model=Qwen4-35B-A3B prompt=1024 tok (992 cached) -> 200 tok in 2.5 s, decode 80.0 tok/s, prefill 1500.0 tok/s, expert hit rate 97.0%, finish=stop";
+        var m = StrataLogParser.TryParseStrataDoneLine(line);
+        Assert.NotNull(m);
+        Assert.Equal(1024, m!.PromptTokens);
+        Assert.Equal(992, m.Reused);
+        Assert.Equal(32, m.Read);
+        Assert.Equal(96.9, m.CacheHit, 0);   // 992/1024
+        Assert.Equal(80.0, m.GenTokPerSec, 1);
+        // 缓存足够多时 prompt 速度只按「实际重算」算，但 PromptTokPerSec 取引擎自报值
+        Assert.Equal(1500.0, m.PromptTokPerSec, 1);
+    }
+
+    [Fact]
+    public void StrataLogParser_Rusting_Ignores_Other_Lines()
+    {
+        Assert.Null(StrataLogParser.TryParseStrataDoneLine("[08:46:10] loaded Qwen4-35B-A3B"));
+        Assert.Null(StrataLogParser.TryParseStrataDoneLine(
+            "[08:46:33] request 2: POST /v1/chat/completions key=open model=Qwen4-35B-A3B prompt=30 tok stream=false tools=0"));
+        Assert.Null(StrataLogParser.TryParseStrataDoneLine(""));
+    }
+
+    [Fact]
+    public void StrataLogParser_Reads_Model_Id_From_V1_Models()
+    {
+        // 12-18 真机返回：--alias 优先于文件名
+        const string real =
+            """{"data":[{"created":1797555595,"id":"Qwen4-35B-A3B-UD-IQ4_XS","meta":{"n_ctx":524288,"n_ctx_train":1048576},"object":"model","owned_by":"strata"}],"object":"list"}""";
+        Assert.Equal("Qwen4-35B-A3B-UD-IQ4_XS", StrataLogParser.TryParseFirstModelId(real));
+        Assert.Null(StrataLogParser.TryParseFirstModelId("""{"data":[]}"""));
+        Assert.Null(StrataLogParser.TryParseFirstModelId("not json"));
+        Assert.Null(StrataLogParser.TryParseFirstModelId("""{"error":{"message":"Loading model"}}"""));
+    }
+
+    [Fact]
+    public void StrataLogParser_Reads_Rusting_Settings_Ctx()
+    {
+        Assert.Equal(524288, StrataLogParser.TryParseStrataSettingsCtx(
+            "[08:46:07] settings: ctx 524288, kv q8, chunk 4096 (calibration), mtp 1 (flag), short 32 (calibration), threads 4 (flag), cache-ram 4096 MB"));
+        Assert.Null(StrataLogParser.TryParseStrataSettingsCtx("[08:46:10] loaded Qwen4-35B-A3B"));
+    }
+
+    // 2026-12-18 09:00 真机抓的 --usage-log 一行（512K / KV q8 / MTP 1 / threads 4）
+    private const string RealUsageLine =
+        """{"at":1797555615,"cached_tokens":0,"completion_tokens":160,"decode_ms":3621.5807,"finish":"length","key":"","model":"Qwen4-35B-A3B-UD-IQ4_XS","prefill_ms":1558.7149,"prompt_tokens":36,"system_tokens":13}""";
+
+    [Fact]
+    public void StrataLogParser_Parses_Usage_Log_Line()
+    {
+        var m = StrataLogParser.TryParseUsageLine(RealUsageLine);
+        Assert.NotNull(m);
+        Assert.Equal(36, m!.PromptTokens);
+        Assert.Equal(0, m.Reused);
+        Assert.Equal(36, m.Read);
+        Assert.Equal(160, m.Generated);
+        // 160 tok / 3621.58 ms ≈ 44.2 tok/s，与 serve 自己算的一致
+        Assert.Equal(44.2, m.GenTokPerSec, 1);
+        Assert.Equal(3621.6, m.GenMs, 0);
+        Assert.Equal(23.1, m.PromptTokPerSec, 1);
+        Assert.True(m.GenStable);
+        Assert.True(m.PromptStable);
+    }
+
+    [Fact]
+    public void StrataLogParser_Usage_Log_Handles_Cache_And_Bad_Lines()
+    {
+        var cached = StrataLogParser.TryParseUsageLine(
+            """{"cached_tokens":1024,"completion_tokens":50,"decode_ms":500,"prefill_ms":800,"prompt_tokens":1088}""");
+        Assert.NotNull(cached);
+        Assert.Equal(1088, cached!.PromptTokens);
+        Assert.Equal(1024, cached.Reused);
+        Assert.Equal(64, cached.Read);
+        Assert.Equal(94.1, cached.CacheHit, 1);
+        Assert.Equal(100.0, cached.GenTokPerSec, 1);
+
+        Assert.Null(StrataLogParser.TryParseUsageLine(""));
+        Assert.Null(StrataLogParser.TryParseUsageLine("not json"));
+        Assert.Null(StrataLogParser.TryParseUsageLine("""{"cached_tokens":5}"""));
+        // decode_ms 为 0 或缺失时不能除零变成 Infinity，速率退回 0
+        var zero = StrataLogParser.TryParseUsageLine("""{"prompt_tokens":5,"completion_tokens":1,"decode_ms":0}""");
+        Assert.NotNull(zero);
+        Assert.Equal(0, zero!.GenTokPerSec);
+    }
+
     [Fact]
     public void CacheHit_Is_Reused_Over_Total()
     {
         var m = new StrataServeMetrics(40, 30, 10, 100, 40, 100, 1000, 25);
         Assert.Equal(75, m.CacheHit);
-    }
-
-    [Fact]
-    public void OllamaJson_Parses_Tags_Ps_Done()
-    {
-        var tags = OllamaJson.ParseTags("""{"models":[{"name":"gpt-oss:20b","size":14173388800}]}""");
-        Assert.Single(tags);
-        Assert.Equal("gpt-oss:20b", tags[0].Name);
-        Assert.Equal("13.2 GB", tags[0].SizeText);
-
-        var (model, vram) = OllamaJson.ParsePs("""{"models":[{"name":"gpt-oss:20b","size_vram":12025908428}]}""");
-        Assert.Equal("gpt-oss:20b", model);
-        Assert.Equal(11.2, vram!.Value, 1);
-
-        var (tok, ptok) = OllamaJson.ParseDone("""{"eval_count":700,"eval_duration":25256000000,"prompt_eval_count":35,"prompt_eval_duration":885000000}""");
-        Assert.Equal(27.7, tok!.Value, 1);
-        Assert.Equal(39.5, ptok!.Value, 1);
     }
 
     [Fact]
@@ -65,27 +154,29 @@ public class EngineLogicTests
     [Fact]
     public void CallHelp_Endpoints_Start_With_http()
     {
-        var ol = CallHelpProvider.For(EngineKind.Ollama, "gpt-oss:20b");
-        Assert.Contains(ol, s => s.Body == "http://127.0.0.1:11434/v1");
-        Assert.All(ol.Where(s => s.Title is "curl" or "Python（openai SDK）"), s => Assert.Contains("http://127.0.0.1:11434", s.Body));
-
-        // r30: 第二引擎换成 llama.cpp（CUDA），端点走 EngineInfo 常量，不再写死 8080
-        var st = CallHelpProvider.For(EngineKind.Strata, "qwen36");
-        Assert.Contains(st, s => s.Body == EngineInfo.StrataEndpoint + "/v1");
-        Assert.All(st.Where(s => s.Title is "curl" or "Python（openai SDK）"), s => Assert.Contains(EngineInfo.StrataEndpoint, s.Body));
+        // r49: 单引擎，调用助手只服务 RustingStrata；端点走 EngineInfo 常量（12-18 起沿用 8086）
+        var st = CallHelpProvider.For("Qwen4-35B-A3B");
+        Assert.Contains(st, s => s.Body == EngineInfo.Endpoint + "/v1");
+        Assert.All(st.Where(s => s.Title is "curl" or "Python（openai SDK）"), s => Assert.Contains(EngineInfo.Endpoint, s.Body));
     }
 
     [Fact]
     public void CallHelp_Gui_Client_Needs_V1_Base()
     {
-        // 图形客户端按「地址+/models」取列表：必须给 /v1 基址，否则根地址 404
-        var ol = CallHelpProvider.For(EngineKind.Ollama, "qwen3.5:9b");
-        var gui = ol.First(s => s.Title.Contains("Cherry Studio"));
-        Assert.Contains("http://127.0.0.1:11434/v1", gui.Body);
-        Assert.Contains("404", gui.Body);
-        Assert.Contains("qwen3.5:9b", gui.Body);
-        var st = CallHelpProvider.For(EngineKind.Strata, "qwen36");
-        Assert.Contains(st, s => s.Title.Contains("Cherry Studio") && s.Body.Contains(EngineInfo.StrataEndpoint + "/v1"));
+        // 图形客户端按「地址+/models」取列表：必须给 /v1 基址，否则根地址返回聊天页
+        var st = CallHelpProvider.For("Qwen4-35B-A3B");
+        Assert.Contains(st, s => s.Title.Contains("Cherry Studio") && s.Body.Contains(EngineInfo.Endpoint + "/v1"));
+        Assert.Contains(st, s => s.Title.Contains("Cherry Studio") && s.Body.Contains("Qwen4-35B-A3B"));
+    }
+
+    [Fact]
+    public void EngineInfo_ListenAddr_Has_No_Scheme()
+    {
+        // --addr 只能写 host:port，带 http:// 会报 os error 11001 秒退
+        Assert.DoesNotContain("://", EngineInfo.ListenAddr);
+        Assert.StartsWith("http://", EngineInfo.Endpoint);
+        // 两者端口必须一致，否则面板探测不到引擎
+        Assert.EndsWith(EngineInfo.ListenAddr, EngineInfo.Endpoint);
     }
 
     [Fact]
@@ -196,12 +287,30 @@ public class EngineLogicTests
         var path = Path.Combine(Path.GetTempPath(), $"engine-state-test-{Guid.NewGuid():N}.json");
         try
         {
-            var s = new EngineState { Active = "ollama", OllamaModel = "gpt-oss:20b", VramBaseline = 1.3 };
+            var s = new EngineState { StrataFamily = "Qwen4-35B-A3B-UD-IQ4_XS", StrataQuant = "IQ4_XS", VramBaseline = 1.3 };
             s.Save(path);
             var loaded = EngineState.Load(path);
-            Assert.Equal("ollama", loaded.Active);
-            Assert.Equal("gpt-oss:20b", loaded.OllamaModel);
+            Assert.Equal("Qwen4-35B-A3B-UD-IQ4_XS", loaded.StrataFamily);
+            Assert.Equal("IQ4_XS", loaded.StrataQuant);
             Assert.Equal(1.3, loaded.VramBaseline);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void EngineState_Ignores_Legacy_Ollama_Keys()
+    {
+        // 旧版 engine-state.json 里还有 {"Active":"ollama","OllamaModel":"gpt-oss:20b"}，
+        // 单引擎后这两个字段作废，读了不能抛异常、也不能影响其它字段。
+        var path = Path.Combine(Path.GetTempPath(), $"engine-state-legacy-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path,
+                """{"Active":"ollama","OllamaModel":"gpt-oss:20b","StrataFamily":"Qwen4-35B-A3B","StrataQuant":"Q4_K_M","VramBaseline":1.1}""");
+            var loaded = EngineState.Load(path);
+            Assert.Equal("Qwen4-35B-A3B", loaded.StrataFamily);
+            Assert.Equal("Q4_K_M", loaded.StrataQuant);
+            Assert.Equal(1.1, loaded.VramBaseline);
         }
         finally { File.Delete(path); }
     }

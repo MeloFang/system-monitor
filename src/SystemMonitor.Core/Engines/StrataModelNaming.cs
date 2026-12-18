@@ -1,8 +1,8 @@
 namespace SystemMonitor.Core.Engines;
 
 /// <summary>
-/// llama.cpp 落地模型文件命名工具。
-/// 分包 gguf 命名形如 <c>xxx-00001-of-00002.gguf</c>，llama.cpp 只需 -m 指向首片
+/// 本地 GGUF 落地模型文件命名工具。
+/// 分包 gguf 命名形如 <c>xxx-00001-of-00002.gguf</c>，引擎只需 --model 指向首片
 /// 即会自动串起其余分片，因此扫描时只列首片、展示时去掉分包尾巴、体积按全部分片合计。
 /// </summary>
 public static class StrataModelNaming

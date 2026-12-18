@@ -1,5 +1,7 @@
 # PRODUCT.md — system-monitor（硬件监控 + 本地模型引擎控制枢纽）
 
+> **状态更新（r49 · 2026-12-18）：本机 Ollama 已卸载，引擎页已改为单引擎 RustingStrata。** 下文描述的「Ollama/Strata 双引擎互斥切换」为历史设计，现仅保留 RustingStrata 一支（详见 HANDOFF.md r49 与 README「模型引擎」）。
+
 ## 一句话目标
 
 以已做好的 system-monitor 桌面 exe 为主界面：实时硬件监控 + Ollama/Strata 本地推理引擎的统一启停/切换/模型加载/调用助手，单进程、不开浏览器。

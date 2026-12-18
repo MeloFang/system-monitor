@@ -2,50 +2,49 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using SystemMonitor.Core.Diagnostics;
 using SystemMonitor.Core.Engines;
 
 namespace SystemMonitor.Services;
 
 /// <summary>
-/// 引擎起停/切换/互斥/PID 跟踪。单活跃引擎；切换 = 停当前 → 显存回落校验 → 起目标。
-/// 全部耗时操作在后台线程；Changed 事件在后台线程触发，UI 侧自行 Dispatcher  marshal。
+/// RustingStrata 起停/加载/PID 跟踪。
+/// r49（2026-12-18）：Ollama 已从本机卸载，单引擎后不再需要互斥切换、显存回落校验、
+/// 双 Runtime 字典、「先停另一个」的分支。全部耗时操作在后台线程；
+/// Changed 事件在后台线程触发，UI 侧自行 Dispatcher marshal。
 /// </summary>
 public sealed class EngineControlService : IDisposable
 {
     private static readonly string LocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    public static readonly string OllamaExePath = Path.Combine(LocalAppData, @"Programs\Ollama\ollama.exe");
-    // r30: 第二引擎从 Strata 换成 CUDA 版 llama.cpp（llama.app 装在 WindowsApps）
-    public static readonly string StrataCmdPath = Path.Combine(LocalAppData, @"Microsoft\WindowsApps\llama.exe");
-    public const string StrataModelsDir = @"E:\llama.cpp\models";
-    // llama.cpp CUDA 运行时 DLL 所在目录（llama.exe 需要它在 PATH 才能找到 cublasLt64_13.dll）
-    public const string CudaBinDir = @"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5\bin\x64";
+
+    // 装在 LOCALAPPDATA\Programs\RustingStrata（llama.cpp 已于 2026-12-18 整目录删除）。
+    public static readonly string StrataExePath = Path.Combine(LocalAppData, @"Programs\RustingStrata\rustingstrata.exe");
+    public const string StrataModelsDir = @"E:\Strata-Models";
+
+    // RustingStrata 自带 `--usage-log`：每个请求追加一行 JSON（token 数、prefill/decode 毫秒、finish）。
+    // 比尾读 stdout 文本可靠得多 —— stdout 只有启动行和 done 行，没有逐字速度。
+    public static readonly string UsageLogPath = Path.Combine(LocalAppData, @"SystemMonitor\logs\strata-usage.jsonl");
+
+    /// <summary>默认启动参数（与 E:\Strata-Models\启动Qwen4-Strata-512K.bat 对齐，实测 122.9 tok/s）。</summary>
+    public const int DefaultCtx = 524288;
+    public const string DefaultKv = "q8";
 
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
-    private readonly Func<double?> _vramUsed;
     private readonly string _statePath;
     private readonly CancellationTokenSource _cts = new();
-    private readonly Dictionary<EngineKind, Runtime> _rt = new()
-    {
-        [EngineKind.Ollama] = new Runtime(),
-        [EngineKind.Strata] = new Runtime(),
-    };
 
-    private sealed class Runtime
-    {
-        public Process? Child;
-        public bool Running;
-        public int? Pid;
-        public DateTime? Since;
-        public string? Model;
-    }
+    /// <summary>显存读数（由 MainWindow 注入）。单引擎后只用来记基线与展示，不再做互斥校验。</summary>
+    private readonly Func<double?>? _vramUsed;
+
+    private Process? _child;
+    private bool _running;
+    private int? _pid;
+    private DateTime? _since;
+    private string? _model;
 
     public EngineState State { get; private set; }
     public bool IsBusy { get; private set; }
     public string? BusyText { get; private set; }
-    /// <summary>当前正在起停/加载的引擎，供 UI 做「启动中」琥珀色反馈。</summary>
-    public EngineKind? BusyKind { get; private set; }
     public string? LastError { get; private set; }
     public string? LastWarning { get; private set; }
 
@@ -53,11 +52,12 @@ public sealed class EngineControlService : IDisposable
     /// 上次起停/加载操作的常驻结果：成功/失败、目标模型、原因、时间。
     /// UI 在摘要条下常驻显示，避免只靠几秒就消失的 toast。
     /// </summary>
-    public sealed record LastAction(bool Ok, string Engine, string Model, string Detail, DateTime At);
+    public sealed record LastAction(bool Ok, string Model, string Detail, DateTime At);
     public LastAction? LastActionResult { get; private set; }
-    public void SetLastAction(bool ok, EngineKind kind, string model, string detail)
+
+    public void SetLastAction(bool ok, string model, string detail)
     {
-        LastActionResult = new LastAction(ok, EngineInfo.DisplayName(kind), model, detail, DateTime.Now);
+        LastActionResult = new LastAction(ok, model, detail, DateTime.Now);
         if (!ok) LastError = detail;
         Changed?.Invoke();
     }
@@ -72,23 +72,7 @@ public sealed class EngineControlService : IDisposable
         _ = Task.Run(ProbeLoopAsync);
     }
 
-    public EngineStatus Status(EngineKind kind)
-    {
-        var r = _rt[kind];
-        return new EngineStatus(kind, r.Running, r.Pid, r.Since, r.Model);
-    }
-
-    public EngineKind? Active
-    {
-        get
-        {
-            if (_rt[EngineKind.Ollama].Running && State.Active == "ollama") return EngineKind.Ollama;
-            if (_rt[EngineKind.Strata].Running && State.Active == "strata") return EngineKind.Strata;
-            if (_rt[EngineKind.Ollama].Running) return EngineKind.Ollama;
-            if (_rt[EngineKind.Strata].Running) return EngineKind.Strata;
-            return null;
-        }
-    }
+    public EngineStatus Status() => new(_running, _pid, _since, _model);
 
     // ---------- 探测 ----------
 
@@ -98,9 +82,8 @@ public sealed class EngineControlService : IDisposable
         {
             try
             {
-                await ProbeAsync(EngineKind.Ollama);
-                await ProbeAsync(EngineKind.Strata);
-                if (!_rt[EngineKind.Ollama].Running && !_rt[EngineKind.Strata].Running && _vramUsed() is { } baseUsed)
+                await ProbeAsync();
+                if (!_running && _vramUsed?.Invoke() is { } baseUsed)
                 {
                     if (State.VramBaseline is null || Math.Abs(State.VramBaseline.Value - baseUsed) > 0.05)
                     {
@@ -115,61 +98,78 @@ public sealed class EngineControlService : IDisposable
         }
     }
 
-    private async Task ProbeAsync(EngineKind kind)
+    private async Task ProbeAsync()
     {
-        var r = _rt[kind];
         bool up;
         string? model = null;
         try
         {
-            if (kind == EngineKind.Ollama)
+            using var m = await _http.GetAsync(EngineInfo.Endpoint + "/v1/models");
+            up = m.IsSuccessStatusCode;
+            // 模型名以引擎自报的 /v1/models 为准（--alias 或 gguf 文件名），
+            // 不要拿 state.json 里的 StrataFamily/Quant 拼 —— 模型删了或改名后会显示成幽灵项。
+            if (up)
             {
-                using var v = await _http.GetAsync(EngineInfo.OllamaEndpoint + "/api/version");
-                up = v.IsSuccessStatusCode;
-                if (up)
-                {
-                    using var ps = await _http.GetAsync(EngineInfo.OllamaEndpoint + "/api/ps");
-                    if (ps.IsSuccessStatusCode)
-                        (model, _) = OllamaJson.ParsePs(await ps.Content.ReadAsStringAsync());
-                }
-            }
-            else
-            {
-                using var m = await _http.GetAsync(EngineInfo.StrataEndpoint + "/v1/models");
-                up = m.IsSuccessStatusCode;
-                if (up) model = State.StrataFamily is null ? null : $"{State.StrataFamily} {State.StrataQuant}";
+                var body = await m.Content.ReadAsStringAsync();
+                model = StrataLogParser.TryParseFirstModelId(body)
+                        ?? (State.StrataFamily is null ? null : $"{State.StrataFamily} {State.StrataQuant}".Trim());
             }
         }
         catch { up = false; }
 
-        if (up != r.Running)
+        if (up != _running)
         {
-            r.Running = up;
-            if (!up) { r.Child = null; r.Pid = null; r.Since = null; }
-            else if (r.Child is { } c && !c.HasExited) { r.Pid = c.Id; r.Since = c.StartTime; }
-            AppLog.Info($"引擎探测: {EngineInfo.DisplayName(kind)} {(up ? "运行中" : "已停止")}");
+            _running = up;
+            if (!up) { _child = null; _pid = null; _since = null; }
+            else if (_child is { } c && !c.HasExited) { _pid = c.Id; _since = c.StartTime; }
+            AppLog.Info($"引擎探测: {EngineInfo.DisplayName} {(up ? "运行中" : "已停止")}");
         }
-        if (up && model is not null) r.Model = model;
-        if (up && r.Pid is null && r.Child is { } c2 && !c2.HasExited) r.Pid = c2.Id;
+        if (up && model is not null) _model = model;
+        if (up && _pid is null && _child is { } c2 && !c2.HasExited) _pid = c2.Id;
     }
 
-    private async Task<bool> WaitReadyAsync(EngineKind kind, int timeoutSec)
+    /// <summary>
+    /// 这份 GGUF 是否保留了 MTP/NextN 层（RustingStrata 的 <c>--mtp 1</c> 靠它做投机解码）。
+    /// 实测：Qwen4-35B-A3B、qwythos-9b 有，+34%/35%；heretic 的 i1-Q4_K_M 被裁过，
+    /// 加 MTP 会直接报 <c>missing tensor blk.32.attn_q.weight</c> 拒绝加载。
+    /// 文件名判断只能覆盖已知坏样本，其余交给启动失败自动降级（见 StartAsync）。
+    /// </summary>
+    private static bool SupportsMtp(string gguf)
+    {
+        var name = Path.GetFileNameWithoutExtension(gguf);
+        if (name.Contains("heretic", StringComparison.OrdinalIgnoreCase)) return false;
+        if (name.Contains("abliterated", StringComparison.OrdinalIgnoreCase)
+            && name.Contains("i1-", StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
+    }
+
+    private async Task<bool> WaitReadyAsync(int timeoutSec, Process? watch = null)
     {
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < timeoutSec)
         {
-            await ProbeAsync(kind);
-            if (_rt[kind].Running) return true;
-            // 显性化：每秒更新已等待时长，让用户明确知道"还在加载、没卡死"
-            BusyText = $"等待 {EngineInfo.DisplayName(kind)} 就绪… {sw.Elapsed.TotalSeconds:0}s / {timeoutSec}s";
+            await ProbeAsync();
+            if (_running) return true;
+            // 子进程已经死了就别再干等 240 秒 —— 直接把退出码抛给调用方
+            if (watch is { HasExited: true })
+            {
+                LastError = $"{EngineInfo.DisplayName} 进程已退出（code {watch.ExitCode}），详见日志目录";
+                return false;
+            }
+            BusyText = $"等待 {EngineInfo.DisplayName} 就绪… {sw.Elapsed.TotalSeconds:0}s / {timeoutSec}s";
             Changed?.Invoke();
             await Task.Delay(1000);
         }
         return false;
     }
 
+    /// <summary>
+    /// 重启引擎前等显存回落，避免旧进程还没退干净就加载新模型 —— 35B 要 10GB+，
+    /// 叠着旧实例会直接 OOM。等不到只告警不阻塞（VramGate 口径：基线 + 500MB）。
+    /// </summary>
     private async Task WaitVramReleasedAsync()
     {
+        if (_vramUsed is null) return;
         var baseline = State.VramBaseline ?? _vramUsed() ?? 1.5;
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < 10)
@@ -183,144 +183,108 @@ public sealed class EngineControlService : IDisposable
 
     // ---------- 起停 ----------
 
-    public async Task<bool> StartAsync(EngineKind kind, string? model = null, bool silent = false)
+    public async Task<bool> StartAsync(string? model = null, bool silent = false)
     {
         if (IsBusy) return false;
         IsBusy = true; LastError = null; LastWarning = null;
-        BusyKind = kind;
-        BusyText = $"正在启动 {EngineInfo.DisplayName(kind)}…"; Changed?.Invoke();
+        BusyText = $"正在启动 {EngineInfo.DisplayName}…"; Changed?.Invoke();
         try
         {
-            var other = kind == EngineKind.Ollama ? EngineKind.Strata : EngineKind.Ollama;
-            if (_rt[other].Running)
+            var gguf = FindGguf(model) ?? DefaultStrataGguf();
+            if (gguf is null) { LastError = @"E:\Strata-Models 下没有 .gguf 模型"; return false; }
+
+            // 参数取自 2026-12-18 实测最优点
+            //（512K / KV q8 / MTP 1 / threads 4 → 122.9 tok/s，比 llama.cpp 128K 的 44.6 快 2.0×）。
+            // --mtp 1 只在 GGUF 保留 MTP/NextN 层时有效；裁剪过的量化会直接拒绝加载，
+            // 所以先按文件名判断，万一还是被拒，下面自动去掉 MTP 重试一次。
+            var mtpAttempted = SupportsMtp(gguf);
+            var child = LaunchStrata(gguf, mtpAttempted);
+            _child = child; _since = DateTime.Now;
+            _model = model ?? $"{State.StrataFamily} {State.StrataQuant}".Trim();
+
+            BusyText = $"等待 {EngineInfo.DisplayName} 就绪（首次加载可能数分钟）…"; Changed?.Invoke();
+            var ready = await WaitReadyAsync(240, child);
+
+            // MTP 被模型拒绝（缺 blk.NN.attn_q.weight）→ 去掉 --mtp 1 再起一次，别让整个加载失败
+            if (!ready && mtpAttempted && child.HasExited)
             {
-                BusyText = $"互斥：先停 {EngineInfo.DisplayName(other)}…"; Changed?.Invoke();
-                await StopCoreAsync(other);
-                BusyText = "等待显存回落…"; Changed?.Invoke();
-                await WaitVramReleasedAsync();
+                AppLog.Warn($"带 MTP 启动失败（code {child.ExitCode}），去掉 --mtp 重试");
+                BusyText = "该模型不支持 MTP，正在不带投机解码重启…"; Changed?.Invoke();
+                child = LaunchStrata(gguf, withMtp: false);
+                _child = child; _since = DateTime.Now;
+                ready = await WaitReadyAsync(240, child);
             }
 
-            Process child;
-            if (kind == EngineKind.Ollama)
+            if (!ready)
             {
-                child = Launch(OllamaExePath, "serve", Path.GetDirectoryName(OllamaExePath)!, "ollama-serve.log",
-                    ("OLLAMA_HOST", "127.0.0.1:11434"));
-            }
-            else
-            {
-                var gguf = FindGguf(model) ?? DefaultStrataGguf();
-                if (gguf is null) { LastError = "E:\\llama.cpp\\models 下没有 .gguf 模型"; return false; }
-                // r43: 与 E:\llama.cpp\启动Qwen4-35B.bat 完全对齐（端口 8086 / n-cpu-moe 20 /
-                // lazy-mode + load-mode none / --parallel 1），保证「面板起」与「手点 bat 起」
-                // 是同一个服务，OpenCode 的 qwen4 provider 无需改指向，两条入口不再互相踩。
-                // 上下文按模型分档：Qwen4 走 bat 实测的 256K（15.1G 稳跑），其余模型回落 128K 保守档，
-                // 避免 18.9G 的 heretic 在 256K KV cache 下爆 16G 显存。
-                var ctx = gguf.Contains("Qwen4", StringComparison.OrdinalIgnoreCase) ? 262144 : 131072;
-                var args = $"serve -m \"{gguf}\" -ngl 99 --n-cpu-moe 20 " +
-                           "--lazy-mode on -ot per_layer_token_embd=CPU --load-mode none " +
-                           $"-c {ctx} --parallel 1 -fa on " +
-                           "--cache-type-k q8_0 --cache-type-v q8_0 --port 8086";
-                child = Launch(StrataCmdPath, args, @"E:\llama.cpp", "llamacpp-serve.log",
-                    ("PATH", CudaBinDir + ";" + Environment.GetEnvironmentVariable("PATH")));
-            }
-            var r = _rt[kind];
-            r.Child = child; r.Since = DateTime.Now;
-            r.Model = model ?? (kind == EngineKind.Ollama ? State.OllamaModel : $"{State.StrataFamily} {State.StrataQuant}");
-
-            BusyText = kind == EngineKind.Strata
-                ? $"等待 {EngineInfo.DisplayName(kind)} 就绪（首次加载可能数分钟）…"
-                : $"等待 {EngineInfo.DisplayName(kind)} 就绪…"; Changed?.Invoke();
-            if (!await WaitReadyAsync(kind, kind == EngineKind.Ollama ? 30 : 240))
-            {
-                LastError = $"{EngineInfo.DisplayName(kind)} 启动超时，详见日志目录";
+                LastError = string.IsNullOrWhiteSpace(LastError)
+                    ? $"{EngineInfo.DisplayName} 启动超时，详见日志目录"
+                    : LastError;
                 AppLog.Error(LastError, null);
-                SetLastAction(false, kind, r.Model ?? model ?? "", LastError);
+                SetLastAction(false, _model ?? model ?? "", LastError);
                 return false;
             }
-            State.Active = kind == EngineKind.Ollama ? "ollama" : "strata";
+            State.VramBaseline = null;   // 模型起来后基线要重算，见探测循环
             State.Save(_statePath);
-            if (!silent) AppLog.Info($"引擎已启动: {EngineInfo.DisplayName(kind)} · {r.Model}");
-            SetLastAction(true, kind, r.Model ?? model ?? "", $"已就绪 · {EngineInfo.Endpoint(kind)}");
+            if (!silent) AppLog.Info($"引擎已启动: {EngineInfo.DisplayName} · {_model}");
+            SetLastAction(true, _model ?? model ?? "", $"已就绪 · {EngineInfo.Endpoint}");
             return true;
         }
         catch (Exception ex)
         {
             LastError = ex.Message;
-            AppLog.Error($"启动 {kind} 失败", ex);
+            AppLog.Error("启动引擎失败", ex);
             return false;
         }
         finally
         {
-            IsBusy = false; BusyText = null; BusyKind = null; Changed?.Invoke();
+            IsBusy = false; BusyText = null; Changed?.Invoke();
         }
     }
 
-    public async Task StopAsync(EngineKind kind)
+    public async Task StopAsync()
     {
         if (IsBusy) return;
-        IsBusy = true; BusyKind = kind; BusyText = $"正在停止 {EngineInfo.DisplayName(kind)}…"; Changed?.Invoke();
+        IsBusy = true; BusyText = $"正在停止 {EngineInfo.DisplayName}…"; Changed?.Invoke();
         try
         {
-            await StopCoreAsync(kind);
-            if (State.Active == (kind == EngineKind.Ollama ? "ollama" : "strata")) State.Active = null;
+            await StopCoreAsync();
+            BusyText = "等待显存回落…"; Changed?.Invoke();
+            await WaitVramReleasedAsync();
             State.Save(_statePath);
         }
-        catch (Exception ex) { LastError = ex.Message; AppLog.Error($"停止 {kind} 失败", ex); }
-        finally { IsBusy = false; BusyText = null; BusyKind = null; Changed?.Invoke(); }
+        catch (Exception ex) { LastError = ex.Message; AppLog.Error("停止引擎失败", ex); }
+        finally { IsBusy = false; BusyText = null; Changed?.Invoke(); }
     }
 
-    private async Task StopCoreAsync(EngineKind kind)
+    private async Task StopCoreAsync()
     {
-        var r = _rt[kind];
         try
         {
-            if (kind == EngineKind.Ollama)
-            {
-                // 关键：Ollama 桌面托盘 app.exe 会守护 serve，kill 掉 serve 后 3 秒内自动重启。
-                // 切换时必须先退守护，再杀 serve，否则互斥失效、两引擎同时占显存。
-                RunHidden("taskkill.exe", "/F /IM \"ollama app.exe\"");
-                RunHidden("taskkill.exe", "/F /IM ollama.exe");
-            }
-            else
-            {
-                // r30: llama.cpp 没有 stop 子命令，直接杀进程
-                RunHidden("taskkill.exe", "/F /IM llama.exe");
-            }
+            // RustingStrata 没有 stop 子命令，直接杀进程（进程名是 rustingstrata.exe）
+            RunHidden("taskkill.exe", "/F /IM rustingstrata.exe");
             // 程序自己起的实例兜底（若存在且还活着）
-            if (r.Child is { HasExited: false } c) c.Kill(entireProcessTree: true);
+            if (_child is { HasExited: false } c) c.Kill(entireProcessTree: true);
         }
-        catch (Exception ex) { AppLog.Warn($"停止 {kind} 失败，回退等待端口关闭", ex); }
+        catch (Exception ex) { AppLog.Warn("停止引擎失败，回退等待端口关闭", ex); }
 
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < 10)
         {
-            await ProbeAsync(kind);
-            if (!r.Running) break;
+            await ProbeAsync();
+            if (!_running) break;
             await Task.Delay(500);
         }
-        r.Child = null; r.Running = false; r.Pid = null; r.Since = null;
+        _child = null; _running = false; _pid = null; _since = null;
     }
-
-    /// <summary>切换 = 启动目标（内部先停另一个 + 显存校验）。</summary>
-    public Task<bool> SwitchAsync(EngineKind target) => StartAsync(target);
 
     // ---------- 模型 ----------
 
-    public async Task<List<OllamaModelInfo>> ListOllamaModelsAsync()
-    {
-        try
-        {
-            using var r = await _http.GetAsync(EngineInfo.OllamaEndpoint + "/api/tags");
-            return r.IsSuccessStatusCode ? OllamaJson.ParseTags(await r.Content.ReadAsStringAsync()) : new();
-        }
-        catch { return new(); }
-    }
-
     public static List<StrataModelInfo> ListStrataModels()
     {
-        // r30: llama.cpp 的 gguf 可平铺在 models 目录，也可放在各自子目录里（如 Qwen4-35B-A3B/）。
-        // r42: 改为递归扫描，兼容子目录；分包 gguf（-00001-of-00002）只列第 1 片，
-        //      因为 llama.cpp 只需 -m 指向首片即会自动串起其余分片，第 2 片单独列出会重复。
+        // gguf 可平铺在 models 目录，也可放在各自子目录里（如 Qwen4-35B-A3B/）。
+        // 递归扫描，兼容子目录；分包 gguf（-00001-of-00002）只列第 1 片，
+        // RustingStrata 同样只需 --model 指向首片即会自动串起其余分片。
         var list = new List<StrataModelInfo>();
         try
         {
@@ -371,46 +335,9 @@ public sealed class EngineControlService : IDisposable
         return ListStrataModels().FirstOrDefault()?.GgufPath;
     }
 
-    private static (string? Fam, string? Quant) ResolveStrataModel(string? display)
-    {
-        if (display is not null)
-        {
-            var i = display.IndexOf(' ');
-            if (i > 0) return (display[..i], display[(i + 1)..]);
-        }
-        var saved = EngineState.Load(Path.Combine(AppLog.LogDirectory, "engine-state.json"));
-        if (saved.StrataFamily is not null) return (saved.StrataFamily, saved.StrataQuant);
-        var first = ListStrataModels().FirstOrDefault();
-        return (first?.Family, first?.Quant);
-    }
-
-    /// <summary>Ollama 点选加载：未运行先启动；空 prompt 的 generate 只加载不产出。</summary>
-    public async Task<bool> LoadOllamaModelAsync(string name)
-    {
-        if (!_rt[EngineKind.Ollama].Running && !await StartAsync(EngineKind.Ollama, name)) return false;
-        IsBusy = true; BusyKind = EngineKind.Ollama; BusyText = $"加载模型 {name}…"; Changed?.Invoke();
-        try
-        {
-            using var longHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromMinutes(3) };
-            var body = JsonSerializer.Serialize(new { model = name, prompt = "", stream = false, keep_alive = "30m" });
-            using var r = await longHttp.PostAsync(EngineInfo.OllamaEndpoint + "/api/generate",
-                new StringContent(body, Encoding.UTF8, "application/json"));
-            if (!r.IsSuccessStatusCode) { LastError = $"加载 {name} 失败: HTTP {(int)r.StatusCode}"; return false; }
-            var (tok, ptok) = OllamaJson.ParseDone(await r.Content.ReadAsStringAsync());
-            LastOllamaDone = (tok, ptok);
-            _rt[EngineKind.Ollama].Model = name;
-            State.OllamaModel = name; State.Active = "ollama"; State.Save(_statePath);
-            return true;
-        }
-        catch (Exception ex) { LastError = ex.Message; AppLog.Error($"加载 {name} 失败", ex); return false; }
-        finally { IsBusy = false; BusyText = null; BusyKind = null; Changed?.Invoke(); }
-    }
-
-    public (double? Tok, double? PromptTok)? LastOllamaDone { get; private set; }
-
     public async Task<bool> LoadStrataAsync(string family, string quant)
     {
-        // r30: family/quant 由单个 gguf 文件名拆出；quant 为空（QUANT 未选中）时直接按 family 定位
+        // family/quant 由单个 gguf 文件名拆出；quant 为空（QUANT 未选中）时直接按 family 定位
         var display = string.IsNullOrWhiteSpace(quant) ? family.Trim() : $"{family} {quant}";
         var ggufPath = FindGguf(display);
         if (ggufPath is null)
@@ -423,20 +350,38 @@ public sealed class EngineControlService : IDisposable
                 family = alt.Family; quant = alt.Quant; ggufPath = alt.GgufPath;
             }
         }
-        if (ggufPath is null) { LastError = "E:\\llama.cpp\\models 下没有 .gguf 模型"; return false; }
+        if (ggufPath is null) { LastError = @"E:\Strata-Models 下没有 .gguf 模型"; return false; }
         State.StrataFamily = family; State.StrataQuant = quant; State.Save(_statePath);
-        if (_rt[EngineKind.Strata].Running)
+        if (_running)
         {
-            IsBusy = true; BusyKind = EngineKind.Strata; BusyText = "重启 llama.cpp 以加载所选模型…"; Changed?.Invoke();
-            try { await StopCoreAsync(EngineKind.Strata); await WaitVramReleasedAsync(); }
-            finally { IsBusy = false; BusyKind = null; Changed?.Invoke(); }
+            IsBusy = true; BusyText = "重启 RustingStrata 以加载所选模型…"; Changed?.Invoke();
+            try
+            {
+                await StopCoreAsync();
+                BusyText = "等待显存回落…"; Changed?.Invoke();
+                await WaitVramReleasedAsync();
+            }
+            finally { IsBusy = false; Changed?.Invoke(); }
         }
-        return await StartAsync(EngineKind.Strata, display);
+        return await StartAsync(display);
     }
 
     // ---------- 进程 ----------
 
-    private static Process Launch(string exe, string args, string workDir, string logName, params (string, string)[] env)
+    /// <summary>按 12-18 实测最优点拼参数起 RustingStrata serve。</summary>
+    private static Process LaunchStrata(string gguf, bool withMtp)
+    {
+        var args = $"serve --gpu --model \"{gguf}\" --ctx {DefaultCtx} --kv {DefaultKv}" +
+                   (withMtp ? " --mtp 1" : "") +
+                   " --threads 4" +
+                   $" --addr {EngineInfo.ListenAddr}" +
+                   $" --alias \"{StrataModelNaming.StripShardSuffix(Path.GetFileNameWithoutExtension(gguf))}\"" +
+                   $" --usage-log \"{UsageLogPath}\"";
+        Directory.CreateDirectory(Path.GetDirectoryName(UsageLogPath)!);
+        return Launch(StrataExePath, args, StrataModelsDir, "strata-serve.log");
+    }
+
+    private static Process Launch(string exe, string args, string workDir, string logName)
     {
         var psi = new ProcessStartInfo
         {
@@ -453,7 +398,6 @@ public sealed class EngineControlService : IDisposable
         // 清代理：本机沙盒代理会把引擎下载/连接 502 挡死
         foreach (var k in new[] { "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy" })
             psi.EnvironmentVariables.Remove(k);
-        foreach (var (k, v) in env) psi.EnvironmentVariables[k] = v;
 
         var logPath = Path.Combine(AppLog.LogDirectory, logName);
         var child = new Process { StartInfo = psi, EnableRaisingEvents = true };

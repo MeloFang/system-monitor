@@ -2,11 +2,13 @@ using System.Text.Json;
 
 namespace SystemMonitor.Core.Engines;
 
-/// <summary>state.json：当前激活引擎 / 各引擎上次模型 / 显存基线。读写失败一律降级，不抛异常。</summary>
+/// <summary>
+/// engine-state.json：上次加载的模型 / 显存基线。
+/// r49：Ollama 卸载后 <c>Active</c> / <c>OllamaModel</c> 字段作废 —— 只剩一个引擎，
+/// 「哪个是活跃引擎」不再有歧义。旧 json 里这两个键会被自然忽略，不需迁移。
+/// </summary>
 public sealed class EngineState
 {
-    public string? Active { get; set; }
-    public string? OllamaModel { get; set; }
     public string? StrataFamily { get; set; }
     public string? StrataQuant { get; set; }
     public double? VramBaseline { get; set; }

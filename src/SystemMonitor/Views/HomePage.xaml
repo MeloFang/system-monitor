@@ -80,9 +80,9 @@
                 <StackPanel>
                     <Grid Margin="0,0,0,16">
                         <StackPanel Orientation="Horizontal">
-                            <Border x:Name="EngIconBd" Width="36" Height="36" CornerRadius="9" Background="{StaticResource OllamaSoft}"
-                                    BorderBrush="{StaticResource Ollama}" BorderThickness="1" Margin="0,0,12,0">
-                                <Path Width="19" Height="19" Stretch="Uniform" Stroke="{StaticResource Ollama}" StrokeThickness="1.6"
+                            <Border x:Name="EngIconBd" Width="36" Height="36" CornerRadius="9" Background="{StaticResource StrataSoft}"
+                                    BorderBrush="{StaticResource Strata}" BorderThickness="1" Margin="0,0,12,0">
+                                <Path Width="19" Height="19" Stretch="Uniform" Stroke="{StaticResource Strata}" StrokeThickness="1.6"
                                       Data="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 11a1.5 1.5 0 1 0 1.5 1.5"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
@@ -132,8 +132,8 @@
 
                     <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                         <Grid>
-                            <TextBlock x:Name="EngGo" Text="进入模型引擎" Foreground="{StaticResource Ollama}" FontSize="12" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="EngGoArr" Text="→" Foreground="{StaticResource Ollama}" FontSize="12" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="EngGo" Text="进入模型引擎" Foreground="{StaticResource Strata}" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="EngGoArr" Text="→" Foreground="{StaticResource Strata}" FontSize="12" HorizontalAlignment="Right"/>
                         </Grid>
                     </Border>
                 </StackPanel>

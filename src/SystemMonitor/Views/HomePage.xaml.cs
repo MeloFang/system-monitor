@@ -54,11 +54,9 @@ public partial class HomePage : UserControl
         HwCpuTemp.Text = s.CpuTemp is null ? "--" : $"{s.CpuTemp:0}";
 
         // ---- 模型引擎 ----
-        var act = Hub.Engines.Active;
-        var disp = act ?? EngineKind.Ollama;
-        var st = Hub.Engines.Status(disp);
-        var ec = (Brush)FindResource(disp == EngineKind.Ollama ? "Ollama" : "Strata");
-        EngSub.Text = EngineInfo.DisplayName(disp).ToUpperInvariant() + " 引擎";
+        var st = Hub.Engines.Status();
+        var ec = (Brush)FindResource("Strata");
+        EngSub.Text = EngineInfo.DisplayName.ToUpperInvariant() + " 引擎";
         var busy = Hub.Engines.IsBusy;
         var busyStop = Hub.Engines.BusyText?.Contains("停止") == true;
         EngStatus.Text = busy ? (busyStop ? "停止中" : "启动中") : st.Running ? "运行中" : "已停止";
@@ -70,12 +68,12 @@ public partial class HomePage : UserControl
         if (!busy && st.Running && !_engPulse) { UiAnim.Pulse(EngPd, (DropShadowEffect)FindResource("GlowOk")); _engPulse = true; }
         if (!busy && !st.Running && _engPulse) { UiAnim.StopPulse(EngPd); _engPulse = false; }
 
-        EngModel.Text = st.Running ? EngineInfo.DisplayName(disp) + " · " + (st.Model ?? "--") : "无活跃引擎";
-        var tok = disp == EngineKind.Ollama ? Hub.Metrics.OllamaTok : Hub.Metrics.StableGenTok;
+        EngModel.Text = st.Running ? EngineInfo.DisplayName + " · " + (st.Model ?? "--") : "无活跃引擎";
+        var tok = Hub.Metrics.StableGenTok;
         EngTok.Text = st.Running && tok is not null ? $"{tok:0}" : "--";
-        EngUrl.Text = EngineInfo.Endpoint(disp);
+        EngUrl.Text = EngineInfo.Endpoint;
         EngIconBd.BorderBrush = ec;
-        EngIconBd.Background = (Brush)FindResource(disp == EngineKind.Ollama ? "OllamaSoft" : "StrataSoft");
+        EngIconBd.Background = (Brush)FindResource("StrataSoft");
         EngGo.Foreground = ec;
         EngGoArr.Foreground = ec;
 

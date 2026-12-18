@@ -39,7 +39,8 @@ powershell Start-Process -WindowStyle Normal <exe>
 
 - .NET 8 / C# 12 / WPF + WinForms（托盘）
 - LibreHardwareMonitorLib；NVML 直接 P/Invoke（nvml.dll）
-- 引擎：ollama.exe（:11434）/ strata.cmd（:8080）官方 CLI + HTTP API
+- 引擎：**只有 rustingstrata.exe（:8086）**，官方 CLI + HTTP API。
+  r49（2026-12-18）起 Ollama 已从本机卸载，双引擎互斥那套代码全部删除。
 - 权限：requireAdministrator；单实例 `Local\SystemMonitor-SingleInstance`
 
 ## 硬性纪律
@@ -50,7 +51,12 @@ powershell Start-Process -WindowStyle Normal <exe>
 4. **清代理**：起引擎子进程前移除 HTTP(S)_PROXY/ALL_PROXY（含小写）。
 5. **NVML 已修口径别回退**：nvmlClockType GRAPHICS=0/SM=1/MEM=2/VIDEO=3；<100MHz 判休眠噪声；负载<5% 判空闲。
 6. **降级**：任何读数读不到 → null → 界面 "--"；引擎起失败明确报错不崩；硬件不可用不影响引擎控制。
-7. **Strata 启动参数**：`launch --family X --model Y --data-dir E:\Strata-Models --no-tui --yes --port 8080`；停止 `launch --stop`。裸 gguf --model-path 会被拒。
+7. **RustingStrata 启动参数**（r48，2026-12-18 起）：
+   `rustingstrata.exe serve --gpu --model "E:\Strata-Models\<模型>\<首片>.gguf" --ctx 524288 --kv q8 --mtp 1 --threads 4 --addr 127.0.0.1:8086 --alias <名字> --usage-log <jsonl>`
+   停止 `taskkill /F /IM rustingstrata.exe`（没有 stop 子命令）。
+   - `--addr` **只写 host:port**，带 `http://` 会报 `os error 11001` 秒退。
+   - `--mtp 1` 在裁剪过 MTP 层的量化上会拒绝加载（`missing tensor blk.NN.attn_q.weight`）→ 代码里 `SupportsMtp()` + 失败自动重试。
+   - 552K/1M 上下文能跑但性能悬崖（1M 时只剩 20/10240 专家在 GPU，decode 掉到 35.5 tok/s），默认锁 512K。
 8. 测试纪律：红在前；CI 只跑纯逻辑；引擎起停真机测。
 9. 提交信息中文，先写 `.commit_msg.txt` 再 `git commit -F`（主人环境约定）。
 

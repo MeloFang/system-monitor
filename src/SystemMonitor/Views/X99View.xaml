@@ -312,7 +312,7 @@
                                             <TextBlock Text="{Binding Context}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Faint}"/>
                                         </StackPanel>
                                         <Button Grid.Column="2" Content="启动" Style="{StaticResource Btn}" FontSize="12" Padding="11,5"
-                                                Foreground="{StaticResource Ollama}" Click="ModelStart_Click" Tag="{Binding Name}" VerticalAlignment="Center"/>
+                                                Foreground="{StaticResource Strata}" Click="ModelStart_Click" Tag="{Binding Name}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

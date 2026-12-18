@@ -16,13 +16,15 @@ Windows 桌面**硬件监控 + 本地模型引擎控制 + 远程机器监控**�
 - **内存**：占用率、已用 / 总量、频率、可用内存
 - 1 秒采集，圆环仪表 + CPU/GPU 并排曲线；读数缺失显示 `--`，不影响其他项
 
-### 模型引擎（Ollama / Strata 合一）
-- **启停与切换**：分段启动 / 停止，互斥切换（起一个前先停另一个，释放显存），停止后可撤销
-- **模型管理**：Ollama 列出本地已拉取模型，点选即加载；Strata 从落地目录（默认 `E:\Strata-Models`）选 family + quant 后 `launch`
-- **实时指标**：生成速度 tok/s（最近 60s 曲线）、输入速度、缓存命中、上下文占用（Strata 解析 engine.log；Ollama 取请求 done 对象，部分指标尽力而为）
-- **调用助手**：当前引擎端点、opencode / Claude Code、图形客户端（Cherry Studio 等）配置、curl / Python 示例，一键复制
-- **启动中反馈**：琥珀进度条实时显示互斥停止 → 等显存 → 等就绪 → 加载模型；Ollama 支持「一键启动 · serve + 加载模型」；停止给 toast + 撤销
-- 显存占用按**设备级**口径显示（含全部进程与桌面占用），切换引擎时以「基线 + 500MB / 10s」作为释放判据
+### 模型引擎（RustingStrata）
+- **启停**：启动 / 停止（停止给 toast + 撤销）；重启前等显存按「基线 + 500MB / 10s」回落，避免旧实例没退干净就加载新模型导致 OOM
+- **模型管理**：从落地目录（默认 `E://Strata-Models`）扫出所有 GGUF（含子目录与分包，只列首片），点「加载所选 (serve)」重启引擎加载
+- **实时指标**：生成速度 tok/s（最近 60s 曲线）、输入速度、缓存命中、上下文占用，优先取引擎 `--usage-log` 的 JSONL
+- **调用助手**：端点、opencode / Claude Code、图形客户端（Cherry Studio 等）配置、curl / Python 示例，一键复制
+- **启动中反馈**：琥珀进度条实时显示等就绪 → 加载模型
+- 显存占用按**设备级**口径显示（含全部进程与桌面占用）
+
+> r49（2026-12-18）：本机 Ollama 已卸载，引擎页由「Ollama / Strata 双栏互斥」改为单引擎，Ollama 相关代码与配置全部移除。
 
 ### 远程监控（X99）
 - 5s 轮询 `http://mello.local:8077/`（HTML 页面解析，无 JSON 接口），UseProxy=false；离线保留旧值并显示 `--`
@@ -30,7 +32,7 @@ Windows 桌面**硬件监控 + 本地模型引擎控制 + 远程机器监控**�
 
 **窗口**：默认 480×680 紧凑悬浮窗，整页等比缩放（基准 480×680，0.75–2.5，`LayoutTransform`）；设计宽 ≥720 时首页/引擎四格单排、监控环左明细右、摘要条三列。窗口位置/大小/最大化/置顶状态重启后恢复（`window-state.json`）。双击 = 启动或唤出已运行实例（桌面快捷方式 `SystemMonitor.lnk`；单实例通过命名事件唤出原窗口，不弹重复提示）。
 
-**不做**：模型拉取（新增模型仍走 `ollama pull` / hf-mirror + `ollama create`）、风扇显示与控制、性能模式切换、灯效、GPU 输出模式、小程序。
+**不做**：模型拉取（新增模型手动放 GGUF 到 `E://Strata-Models`）、风扇显示与控制、性能模式切换、灯效、GPU 输出模式、小程序。
 
 ## 运行
 
@@ -48,10 +50,10 @@ v1.1.0 Release 是**自包含单文件**（约 65.5 MB），已内嵌 .NET 运�
 
 - **系统要求**：Windows 10 / 11 x64
 - **首次会弹 UAC，建议点"是"**：温度等传感器读取需要管理员权限（LibreHardwareMonitor 的内核驱动）；不授权也能启动，温度类读数显示 `--`，引擎控制与 NVML 指标不受影响
-- **引擎控制前提**：本机已安装 Ollama（`:11434`）或 Strata（`:8080`），否则对应引擎显示"未安装 / 起不来"
+- **引擎控制前提**：本机已安装 RustingStrata（`%LOCALAPPDATA%\Programs\RustingStrata`，`:8086`）且 `E://Strata-Models` 下至少有一个 GGUF，否则引擎页显示"未运行 / 没有模型"
 - 自行构建默认是**框架依赖版**，需要 **.NET 8 桌面运行时**（Release 的自包含版则不需要）
 - 点右上角 `—` 最小化到托盘；点 `✕` 也是缩到托盘（继续后台采集），要彻底退出用托盘菜单的"退出"
-- 默认窗口是 480×680 紧凑悬浮窗（最小宽度 480，保证 Ollama/Strata/切换/停止四按钮单排），托盘菜单可切换"悬浮置顶"
+- 默认窗口是 480×680 紧凑悬浮窗（最小宽度 480），托盘菜单可切换"悬浮置顶"
 
 ## 托盘菜单
 
@@ -73,7 +75,7 @@ v1.1.0 Release 是**自包含单文件**（约 65.5 MB），已内嵌 .NET 运�
 | GPU 显存 used / total | NVIDIA NVML `nvmlDeviceGetMemoryInfo`（设备级，含全部进程） |
 | 内存已用 / 总量 / 频率 | WMI（`Win32_PhysicalMemory` 容量之和）+ LibreHardwareMonitor |
 | 可用内存 | 总量 − 已用（LHM 口径） |
-| 引擎状态 / tok/s / 模型列表 | Ollama HTTP API、Strata CLI 与 `engine.log` 解析 |
+| 引擎状态 / tok/s / 模型列表 | RustingStrata HTTP API（`/v1/models`）与 `--usage-log` JSONL 解析 |
 | 引擎进程 | 官方 CLI 子进程（`ollama serve` / `strata launch`） |
 | X99 远程机指标 | `http://mello.local:8077/` HTML 解析（5s 轮询，UseProxy=false） |
 
@@ -97,13 +99,13 @@ v1.1.0 Release 是**自包含单文件**（约 65.5 MB），已内嵌 .NET 运�
 
 **温度读不到**：确认已用管理员权限运行（右键 → 以管理员身份运行）。
 
-**引擎起不来**：先确认端口 8080 / 11434 没被其他实例占用（另一个会话可能正在跑引擎）；Strata 必须用 `--family/--model/--data-dir` 启动，裸 gguf `--model-path` 会被拒；程序启动子进程前已清空代理环境变量。
+**引擎起不来**：先确认端口 8086 没被其他实例占用（另一个会话可能正在跑引擎），并看 `%LOCALAPPDATA%\SystemMonitor\logs\strata-serve.log`；RustingStrata 只认 `serve --gpu --model <首片gguf> --ctx N --kv q8 --mtp 1 --addr host:port`（老 Strata 的 `--family/--data-dir` 已不用），`--addr` 不能带 `http://`；程序启动子进程前已清空代理环境变量。
 
 **显存数字和任务管理器对不上**：面板显示的是**设备级**显存（所有进程 + 桌面占用），不是单个模型的占用，属预期差异。
 
-**tok/s 偶尔为空**：Ollama 没有原生 live metrics，仅在加载请求的 done 对象里能取到；Strata 从 `engine.log` 解析，稳定样本阈值 ≥32 token 才采纳。
+**tok/s 偶尔为空**：RustingStrata 从 `--usage-log` 的 JSONL 解析（读不到再退回 stdout 的 `done:` 行），稳定样本阈值 ≥32 token 才采纳。
 
-**图形客户端（Cherry Studio 等）取不到模型**：客户端按「API 地址 + `/models`」取列表，而 Ollama 根地址的 `/models` 返回 404；OpenAI 兼容列表在 `/v1/models`。API 地址填 `http://127.0.0.1:11434/v1`（Strata 为 `http://127.0.0.1:8080/v1`）、协议选 OpenAI Chat Completions、密钥任意非空、模型 ID 与 tag 逐字一致。调用助手有可复制的整段配置。
+**图形客户端（Cherry Studio 等）取不到模型**：客户端按「API 地址 + `/models`」取列表，根地址会返回引擎内置聊天页而不是模型列表；OpenAI 兼容列表在 `/v1/models`。API 地址填 `http://127.0.0.1:8086/v1`、协议选 OpenAI Chat Completions、密钥任意非空、模型 ID 与引擎自报的 ID 逐字一致。调用助手有可复制的整段配置。
 
 **opencode 接 Strata**：跑 `strata connect opencode --write --yes`（调用助手有一键复制；**不带 `--write` 只预览不写盘**，模型列表里就找不到 Strata），合并写入 `~/.config/opencode/opencode.json`，`baseURL http://127.0.0.1:8080/v1`。注意：配置里 `limit.input=126976` 必须在，否则 OpenCode 不压缩对话；首次启动需联网下载 npm 插件（可能超一分钟）；脚本/SSH 里用 `opencode run "任务" < /dev/null`；系统提示与工具约占 7.4K tokens。模型在 picker 里显示为 **Strata (local) → Qwen3.8-Flash-Next (local)**（Strata 的显示名，不是 qwen3.6 字样）。
 
