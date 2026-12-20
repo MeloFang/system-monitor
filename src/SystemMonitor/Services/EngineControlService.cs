@@ -29,6 +29,13 @@ public sealed class EngineControlService : IDisposable
     public const int DefaultCtx = 524288;
     public const string DefaultKv = "q8";
 
+    /// <summary>
+    /// 早退（疑似被外部拦截）时的最大尝试次数，含首次。
+    /// 6 次 + 退避 3/5/8/15/30s（共等 61s）—— 实测拦截成段出现，短则几秒、长到 40 分钟以上；
+    /// 这里只能熬过短窗口，真正的解法仍是找到拦截源。
+    /// </summary>
+    private const int EarlyExitRetryLimit = 6;
+
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
     private readonly string _statePath;
     private readonly CancellationTokenSource _cts = new();
@@ -98,13 +105,13 @@ public sealed class EngineControlService : IDisposable
         }
     }
 
-    private async Task ProbeAsync()
+    private async Task ProbeAsync(CancellationToken token = default)
     {
         bool up;
         string? model = null;
         try
         {
-            using var m = await _http.GetAsync(EngineInfo.Endpoint + "/v1/models");
+            using var m = await _http.GetAsync(EngineInfo.Endpoint + "/v1/models", token);
             up = m.IsSuccessStatusCode;
             // 模型名以引擎自报的 /v1/models 为准（--alias 或 gguf 文件名），
             // 不要拿 state.json 里的 StrataFamily/Quant 拼 —— 模型删了或改名后会显示成幽灵项。
@@ -143,23 +150,30 @@ public sealed class EngineControlService : IDisposable
         return true;
     }
 
-    private async Task<bool> WaitReadyAsync(int timeoutSec, Process? watch = null)
+    private async Task<bool> WaitReadyAsync(int timeoutSec, Process watch)
     {
-        var sw = Stopwatch.StartNew();
-        while (sw.Elapsed.TotalSeconds < timeoutSec)
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        stop.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
+        void OnExit(object? sender, EventArgs args)
         {
-            await ProbeAsync();
-            if (_running) return true;
-            // 子进程已经死了就别再干等 240 秒 —— 直接把退出码抛给调用方
-            if (watch is { HasExited: true })
-            {
-                LastError = $"{EngineInfo.DisplayName} 进程已退出（code {watch.ExitCode}），详见日志目录";
-                return false;
-            }
-            BusyText = $"等待 {EngineInfo.DisplayName} 就绪… {sw.Elapsed.TotalSeconds:0}s / {timeoutSec}s";
-            Changed?.Invoke();
-            await Task.Delay(1000);
+            try { stop.Cancel(); } catch (ObjectDisposedException) { }
         }
+        watch.Exited += OnExit;
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            while (!stop.IsCancellationRequested && !watch.HasExited)
+            {
+                await ProbeAsync(stop.Token);
+                if (watch.HasExited || stop.IsCancellationRequested) break;
+                if (_running) return true;
+                BusyText = $"等待 {EngineInfo.DisplayName} 就绪… {sw.Elapsed.TotalSeconds:0}s / {timeoutSec}s";
+                Changed?.Invoke();
+                await Task.Delay(1000, stop.Token);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        finally { watch.Exited -= OnExit; }
         return false;
     }
 
@@ -198,21 +212,58 @@ public sealed class EngineControlService : IDisposable
             // --mtp 1 只在 GGUF 保留 MTP/NextN 层时有效；裁剪过的量化会直接拒绝加载，
             // 所以先按文件名判断，万一还是被拒，下面自动去掉 MTP 重试一次。
             var mtpAttempted = SupportsMtp(gguf);
-            var child = LaunchStrata(gguf, mtpAttempted);
-            _child = child; _since = DateTime.Now;
+            // 诊断对照：只有显式设 SYSMON_DIAG=1 才额外起一个 cmd.exe。
+            // 2026-12-18 排查 exit code 5 时，它证明了「面板创建的任何子进程都可能被以 5 结束」，
+            // 从而把引擎自身排除掉。默认关闭，避免每次加载多一个进程。
+            if (Environment.GetEnvironmentVariable("SYSMON_DIAG") == "1") DiagControlProbe();
             _model = model ?? $"{State.StrataFamily} {State.StrataQuant}".Trim();
-
-            BusyText = $"等待 {EngineInfo.DisplayName} 就绪（首次加载可能数分钟）…"; Changed?.Invoke();
-            var ready = await WaitReadyAsync(240, child);
-
-            // MTP 被模型拒绝（缺 blk.NN.attn_q.weight）→ 去掉 --mtp 1 再起一次，别让整个加载失败
-            if (!ready && mtpAttempted && child.HasExited)
+            var ready = false;
+            for (int attempt = 1; attempt <= EarlyExitRetryLimit; attempt++)
             {
-                AppLog.Warn($"带 MTP 启动失败（code {child.ExitCode}），去掉 --mtp 重试");
-                BusyText = "该模型不支持 MTP，正在不带投机解码重启…"; Changed?.Invoke();
-                child = LaunchStrata(gguf, withMtp: false);
+                _cts.Token.ThrowIfCancellationRequested();
+                BusyText = $"等待 {EngineInfo.DisplayName} 就绪（早退重试 {attempt}/{EarlyExitRetryLimit}）…";
+                Changed?.Invoke();
+                var child = LaunchStrata(gguf, mtpAttempted);
                 _child = child; _since = DateTime.Now;
                 ready = await WaitReadyAsync(240, child);
+                if (_cts.IsCancellationRequested) throw new OperationCanceledException(_cts.Token);
+                if (ready || !child.HasExited) break;
+
+                // 等两条异步输出流读取结束，避免漏掉最后一条错误。
+                using var drain = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                drain.CancelAfter(TimeSpan.FromSeconds(2));
+                try { await child.WaitForExitAsync(drain.Token); }
+                catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(_cts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    LastError = $"进程已退出（code {child.ExitCode}），日志未读完，停止重试";
+                    break;
+                }
+                var code = child.ExitCode;
+                var detail = $"code {code}，存活 {child.DurationText}，输出 {child.Lines} 行";
+                AppLog.Info($"引擎第 {attempt} 次启动退出：{detail}");
+                if (attempt == 1 && mtpAttempted && EngineStartup.CanDropMtp(code, child.MtpError))
+                {
+                    mtpAttempted = false;
+                    AppLog.Warn("检测到缺少注意力张量，关闭 MTP 重试一次");
+                    attempt--;
+                    continue;
+                }
+                if (attempt < EarlyExitRetryLimit && child.SilentEarlyExit)
+                {
+                    var retry = attempt;
+                    var wait = EngineStartup.RetryDelaySeconds(retry);
+                    BusyText = $"进程早退（{detail}），{wait}s 后重试（{retry}/{EarlyExitRetryLimit}）…";
+                    AppLog.Warn(BusyText);
+                    Changed?.Invoke();
+                    await Task.Delay(TimeSpan.FromSeconds(wait), _cts.Token);
+                    continue;
+                }
+                LastError = $"{EngineInfo.DisplayName} 进程已退出（{detail}），详见 strata-launch.log";
+                break;
             }
 
             if (!ready)
@@ -229,6 +280,12 @@ public sealed class EngineControlService : IDisposable
             if (!silent) AppLog.Info($"引擎已启动: {EngineInfo.DisplayName} · {_model}");
             SetLastAction(true, _model ?? model ?? "", $"已就绪 · {EngineInfo.Endpoint}");
             return true;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            LastError = "引擎启动已取消";
+            AppLog.Info(LastError);
+            return false;
         }
         catch (Exception ex)
         {
@@ -291,6 +348,9 @@ public sealed class EngineControlService : IDisposable
             foreach (var gguf in Directory.GetFiles(StrataModelsDir, "*.gguf", SearchOption.AllDirectories))
             {
                 var name = Path.GetFileNameWithoutExtension(gguf);
+                // mmproj 是视觉投影器，不能单独加载（本机 RustingStrata 也不支持 --mmproj），
+                // 别当模型列出来 —— 否则列表里凭空多一个点了没反应的条目。
+                if (!StrataModelNaming.IsLoadableModel(name)) continue;
                 if (!StrataModelNaming.IsFirstShardOrSingle(name)) continue; // 跳过分包的第 2..N 片
                 // family = 去掉量化后缀的文件名；quant = 尾部量化标记（如 IQ4_XS / Q4_K_M）
                 var baseName = StrataModelNaming.StripShardSuffix(name);
@@ -368,8 +428,70 @@ public sealed class EngineControlService : IDisposable
 
     // ---------- 进程 ----------
 
+    /// <summary>
+    /// 子进程的输出计数与错误标记。放独立的普通类：
+    /// <c>Process</c> 派生自 <c>Component</c>（MarshalByRefObject，引用封送类），
+    /// 字段留在 Process 子类上做 <c>Interlocked.Increment(ref ...)</c> 会触发 CS0197 警告。
+    /// </summary>
+    private sealed class ProcCounters
+    {
+        public int Lines;
+        public volatile bool MtpError;
+    }
+
+    private sealed class EngineProcess : Process
+    {
+        public readonly ProcCounters Counters = new();
+
+        public int Lines => System.Threading.Volatile.Read(ref Counters.Lines);
+
+        public bool MtpError
+        {
+            get => Counters.MtpError;
+            set => Counters.MtpError = value;
+        }
+
+        // Windows 在进程句柄上保存创建和退出时间，不受探活或回调延迟影响。
+        public string DurationText
+        {
+            get { try { return $"{(ExitTime - StartTime).TotalMilliseconds:0}ms"; } catch { return "未知"; } }
+        }
+        public bool SilentEarlyExit
+        {
+            get { try { return EngineStartup.IsEarlyExit(ExitCode, StartTime, ExitTime, Lines != 0); } catch { return false; } }
+        }
+    }
+
+    /// <summary>
+    /// 诊断对照（设 SYSMON_DIAG=1 才启用）：用同一个 Launch 起一个 cmd.exe。
+    /// 2026-12-18 用它确认过：面板在某种状态下连 cmd.exe 都会被以 5 结束，
+    /// 所以「启动引擎失败」并不总是引擎的问题，可能是环境层拦子进程。
+    /// </summary>
+    private static void DiagControlProbe()
+    {
+        try
+        {
+            var p = Launch(
+                @"C:\Windows\System32\cmd.exe",
+                "/c echo PANEL-CONTROL-PROBE-OK",
+                Path.GetTempPath(),
+                "diag-cmd-probe.log");
+            if (p.WaitForExit(8000))
+                AppLog.LaunchTrace($"对照 cmd.exe 已退出 code={p.ExitCode}");
+            else
+            {
+                AppLog.LaunchTrace("对照 cmd.exe 8s 未退出（存活）");
+                try { p.Kill(); } catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.LaunchTrace($"对照 cmd.exe 异常 {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>按 12-18 实测最优点拼参数起 RustingStrata serve。</summary>
-    private static Process LaunchStrata(string gguf, bool withMtp)
+    private static EngineProcess LaunchStrata(string gguf, bool withMtp)
     {
         var args = $"serve --gpu --model \"{gguf}\" --ctx {DefaultCtx} --kv {DefaultKv}" +
                    (withMtp ? " --mtp 1" : "") +
@@ -381,8 +503,15 @@ public sealed class EngineControlService : IDisposable
         return Launch(StrataExePath, args, StrataModelsDir, "strata-serve.log");
     }
 
-    private static Process Launch(string exe, string args, string workDir, string logName)
+    private static EngineProcess Launch(string exe, string args, string workDir, string logName)
     {
+        // 子进程「起没起来、活了多久、退出码是多少」单独落盘。
+        // 2026-12-18 排查 exit code 5 时，strata-serve.log 一行都没有 = 完全没有证据，
+        // 只能靠反复试探。这份日志把「进程创建」这一环单独记录，避免再瞎猜。
+        void D(string m) => AppLog.LaunchTrace(m);
+
+        D($"Launch 开始 exe={exe} workDir={workDir} 管理员={IsElevated()}");
+
         var psi = new ProcessStartInfo
         {
             FileName = exe,
@@ -400,16 +529,57 @@ public sealed class EngineControlService : IDisposable
             psi.EnvironmentVariables.Remove(k);
 
         var logPath = Path.Combine(AppLog.LogDirectory, logName);
-        var child = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        var writer = new StreamWriter(logPath, append: true, Encoding.UTF8) { AutoFlush = true };
-        child.OutputDataReceived += (_, e) => { if (e.Data is not null) writer.WriteLine(e.Data); };
-        child.ErrorDataReceived += (_, e) => { if (e.Data is not null) writer.WriteLine(e.Data); };
-        child.Exited += (_, _) => { try { writer.Dispose(); } catch { } };
-        child.Start();
+        var child = new EngineProcess { StartInfo = psi, EnableRaisingEvents = true };
+        var writer = TextWriter.Synchronized(new StreamWriter(logPath, append: true, Encoding.UTF8) { AutoFlush = true });
+        var streams = 2;
+        var t0 = DateTime.Now;
+        void Receive(string? line, bool stderr)
+        {
+            try
+            {
+                if (line is null)
+                {
+                    if (Interlocked.Decrement(ref streams) == 0) writer.Dispose();
+                    return;
+                }
+                Interlocked.Increment(ref child.Counters.Lines);
+                if (EngineStartup.IsMtpError(line)) child.MtpError = true;
+                writer.WriteLine(line);
+                if (stderr) D($"stderr: {line}");
+            }
+            catch (IOException ex) { D($"日志写入失败: {ex.Message}"); }
+        }
+        child.OutputDataReceived += (_, e) => Receive(e.Data, false);
+        child.ErrorDataReceived += (_, e) => Receive(e.Data, true);
+        child.Exited += (_, _) => D($"Exited PID={child.Id} code={child.ExitCode} 存活={child.DurationText}");
+        try
+        {
+            child.Start();
+        }
+        catch (Exception ex)
+        {
+            writer.Dispose();
+            child.Dispose();
+            D($"!!! child.Start() 抛异常: {ex.GetType().Name}: {ex.Message}");
+            throw;
+        }
+        D($"Start() 返回 OK PID={child.Id} 启动耗时={(DateTime.Now - t0).TotalMilliseconds:0}ms");
         child.BeginOutputReadLine();
         child.BeginErrorReadLine();
         AppLog.Info($"引擎子进程已起: {exe} {args} → PID {child.Id}，日志 {logPath}");
         return child;
+    }
+
+    /// <summary>诊断用：判定当前进程是否管理员。</summary>
+    private static bool IsElevated()
+    {
+        try
+        {
+            using var id = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var p = new System.Security.Principal.WindowsPrincipal(id);
+            return p.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        }
+        catch { return false; }
     }
 
     private static void RunHidden(string exe, string args, string? workDir = null)

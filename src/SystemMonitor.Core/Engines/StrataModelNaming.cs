@@ -9,6 +9,16 @@ public static class StrataModelNaming
 {
     private const string ShardTailPattern = @"-(\d+)-of-(\d+)$";
 
+    /// <summary>
+    /// 这个 gguf 是不是「能单独加载的模型」。
+    /// 排除 mmproj（视觉投影器）：它必须配合主模型用 --mmproj 挂载，本身不能 serve。
+    /// 本机 RustingStrata 甚至不支持 --mmproj，这种文件留着只会污染模型列表
+    /// （2026-12-20 模型管理里凭空多出一个「mmproj-F16 0.8GB」，点了根本加载不了）。
+    /// </summary>
+    public static bool IsLoadableModel(string fileNameWithoutExtension)
+        => !System.Text.RegularExpressions.Regex.IsMatch(
+            fileNameWithoutExtension, @"(^|[-_.])mmproj", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <summary>分包命名形如 xxx-00001-of-00002；单文件返回 true，首片也返回 true，其余分片返回 false。</summary>
     public static bool IsFirstShardOrSingle(string nameWithoutExt)
     {

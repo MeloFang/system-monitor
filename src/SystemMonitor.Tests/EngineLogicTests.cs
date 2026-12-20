@@ -395,6 +395,23 @@ public class EngineLogicTests
     }
 
     [Fact]
+    public void StrataModelNaming_Excludes_Mmproj_From_Loadable_Models()
+    {
+        // 视觉投影器不能单独 serve，必须从模型列表里剔除。
+        // 真机踩坑：Qwen4-35B-A3B/mmproj-F16.gguf 被当成独立模型列出来，
+        // 显示「mmproj-F16 0.8GB」，点了根本加载不了（本机 RustingStrata 不支持 --mmproj）。
+        Assert.False(StrataModelNaming.IsLoadableModel("mmproj-F16"));
+        Assert.False(StrataModelNaming.IsLoadableModel("mmproj-f16"));
+        Assert.False(StrataModelNaming.IsLoadableModel("Qwen4-mmproj-F16"));
+        Assert.False(StrataModelNaming.IsLoadableModel("model.mmproj.F16"));
+
+        // 正常模型（含分包、含 F16 量化名）不能被误伤。
+        Assert.True(StrataModelNaming.IsLoadableModel("Qwen4-35B-A3B-UD-IQ4_XS"));
+        Assert.True(StrataModelNaming.IsLoadableModel("Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002"));
+        Assert.True(StrataModelNaming.IsLoadableModel("Qwen3.6-35B-A3B-uncensored-heretic.F16"));
+    }
+
+    [Fact]
     public void StrataModelNaming_ShardSiblings_Lists_All_Existing_Parts()
     {
         var dir = Path.Combine(Path.GetTempPath(), "sysmon-shard-" + Guid.NewGuid().ToString("N"));

@@ -44,6 +44,28 @@ public static class AppLog
     public static void Warn(string message, Exception? ex = null) => Write("WARN", message, ex);
     public static void Error(string message, Exception? ex) => Write("ERROR", message, ex);
 
+    private static readonly object _launchLock = new();
+
+    /// <summary>
+    /// 子进程启动轨迹：独立落 strata-launch.log，带毫秒时间戳。
+    /// 与主日志分开的原因：排查「进程起来就被杀」时主日志只能看到结果，
+    /// 看不到「Start() 花多久、活了多久、退出码多少」这些过程信息。
+    /// </summary>
+    public static void LaunchTrace(string message)
+    {
+        try
+        {
+            lock (_launchLock)
+            {
+                File.AppendAllText(
+                    Path.Combine(LogDirectory, "strata-launch.log"),
+                    $"[{DateTime.Now:HH:mm:ss.fff}] {message}{Environment.NewLine}",
+                    new System.Text.UTF8Encoding(false));
+            }
+        }
+        catch { }
+    }
+
     // ---------- 读数追踪（跑 3DMark / 压力测试时抓整条曲线）----------
 
     /// <summary>
