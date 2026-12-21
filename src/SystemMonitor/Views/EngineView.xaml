@@ -103,7 +103,7 @@
                         <TextBlock Text="模型管理" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="RustingStrata" FontSize="12" Foreground="{StaticResource Strata}" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="E:\Strata-Models · 一个 GGUF（或一组分包）就是一个模型 · 512K / KV q8 / MTP" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                    <TextBlock Text="E:\Strata-Models · 一个 GGUF（或一组分包）就是一个模型 · 512K / KV q4 / MTP 1" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                     <ListBox x:Name="StrataModelList" Style="{StaticResource DarkListStrata}" MaxHeight="230"
                              SelectionChanged="StrataModelList_SelectionChanged">
                         <ListBox.ItemTemplate>
@@ -121,20 +121,11 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <!-- MTP 档位：不选「跟随校准」时不传 mtp 参数，交给 strata calibrate 的产出决定 -->
-                    <Grid Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="MTP" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left">
-                            <Button x:Name="MtpAutoBtn" Style="{StaticResource SegTab}" Content="跟随校准" Click="MtpBtn_Click" Tag="auto"
-                                    BorderBrush="{StaticResource Strata}" Background="{StaticResource StrataSoft}" Foreground="{StaticResource Strata}"/>
-                            <Button x:Name="MtpOffBtn" Style="{StaticResource SegTab}" Content="关闭" Click="MtpBtn_Click" Tag="0" Margin="6,0,0,0"/>
-                            <Button x:Name="Mtp1Btn" Style="{StaticResource SegTab}" Content="1" Click="MtpBtn_Click" Tag="1" Margin="6,0,0,0"/>
-                            <Button x:Name="Mtp2Btn" Style="{StaticResource SegTab}" Content="2" Click="MtpBtn_Click" Tag="2" Margin="6,0,0,0"/>
-                            <Button x:Name="Mtp4Btn" Style="{StaticResource SegTab}" Content="4" Click="MtpBtn_Click" Tag="4" Margin="6,0,0,0"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="MtpHint" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                    <!-- 启动参数固定为实测最优解（512K / KV q4 / MTP 1 / threads 4），刻意不提供控件：
+                         少一个可调项就少一次调错的机会。要改只能改 EngineControlService 的常量。 -->
+                    <TextBlock Text="启动参数固定：512K ctx · KV q4 · MTP 1 · 4 线程"
+                               FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               Foreground="{StaticResource Faint}" Margin="0,12,0,0" TextWrapping="Wrap"/>
                     <Button x:Name="StrataLoadBtn" Style="{StaticResource BtnStrata}" Content="加载所选 (serve)"
                             Click="StrataLoadBtn_Click" Margin="0,12,0,0"/>
                 </StackPanel>

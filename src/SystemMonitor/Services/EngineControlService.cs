@@ -25,9 +25,20 @@ public sealed class EngineControlService : IDisposable
     // 比尾读 stdout 文本可靠得多 —— stdout 只有启动行和 done 行，没有逐字速度。
     public static readonly string UsageLogPath = Path.Combine(LocalAppData, @"SystemMonitor\logs\strata-usage.jsonl");
 
-    /// <summary>默认启动参数（与 E:\Strata-Models\启动Qwen4-Strata-512K.bat 对齐，实测 122.9 tok/s）。</summary>
+    /// <summary>
+    /// 默认启动参数（与 E:\Strata-Models\启动Qwen4-Strata-512K.bat 对齐）。
+    /// <para>2026-12-21 复测后从 <c>q8</c> 改为 <c>q4</c>：512K ctx 下 KV 从 5440 MB 降到 2880 MB，
+    /// 省出的 2.5 GB 让上卡专家从 2120 涨到 3618（+70%），命中率 70% → 85%，
+    /// 热态 decode 60.9 → 76.5 tok/s（+25.6%）。同一提示词对照见 abl-q4.log / abl-mtp1.log。</para>
+    /// </summary>
     public const int DefaultCtx = 524288;
-    public const string DefaultKv = "q8";
+    public const string DefaultKv = "q4";
+
+    /// <summary>
+    /// MTP 每步草稿数。2026-12-21 实测 <c>1</c> 比校准文件里的 <c>0</c> 快约 8%
+    /// （59.6 vs 55.0 tok/s，接受率 74–80%），故钉死为 1，不跟随校准、也不开放调节。
+    /// </summary>
+    public const int MtpDrafts = 1;
 
     /// <summary>
     /// 早退（疑似被外部拦截）时的最大尝试次数，含首次。
@@ -226,7 +237,7 @@ public sealed class EngineControlService : IDisposable
                 _cts.Token.ThrowIfCancellationRequested();
                 BusyText = $"等待 {EngineInfo.DisplayName} 就绪（早退重试 {attempt}/{EarlyExitRetryLimit}）…";
                 Changed?.Invoke();
-                var child = LaunchStrata(gguf, mtpAttempted, State.MtpDrafts);
+                var child = LaunchStrata(gguf, mtpAttempted);
                 _child = child; _since = DateTime.Now;
                 ready = await WaitReadyAsync(240, child);
                 if (_cts.IsCancellationRequested) throw new OperationCanceledException(_cts.Token);
@@ -493,18 +504,15 @@ public sealed class EngineControlService : IDisposable
         }
     }
 
-    /// <summary>按 12-18 实测最优点拼参数起 RustingStrata serve。</summary>
+    /// <summary>按 2026-12-21 实测最优点拼参数起 RustingStrata serve。</summary>
     /// <param name="withMtp">
-    /// 本次尝试是否需要带 MTP。为 false 时不写任何 <c>--mtp</c>。
+    /// 本次尝试是否需要带 MTP（GGUF 缺 MTP/NextN 层时由 <see cref="SupportsMtp"/> 判为 false）。
+    /// 档位固定为 <see cref="MtpDrafts"/>；为 false 时不写任何 <c>--mtp</c>。
     /// </param>
-    /// <param name="mtpDrafts">
-    /// 显式档位：<c>null</c> = 不传该 flag（交给校准文件决定）；<c>0</c> = <c>--mtp 0</c> 强制关；
-    /// <c>N&gt;0</c> = <c>--mtp N</c>。仅在 <paramref name="withMtp"/> 为 true 时生效。
-    /// </param>
-    private static EngineProcess LaunchStrata(string gguf, bool withMtp, int? mtpDrafts)
+    private static EngineProcess LaunchStrata(string gguf, bool withMtp)
     {
         // --mtp 是可选值参数：裸 --mtp 等价于 --mtp 1。这里统一写成带值的形态，避免歧义。
-        var mtpArg = EngineStartup.MtpArg(withMtp, mtpDrafts);
+        var mtpArg = withMtp ? $" --mtp {MtpDrafts}" : "";
         var args = $"serve --gpu --model \"{gguf}\" --ctx {DefaultCtx} --kv {DefaultKv}" +
                    mtpArg +
                    " --threads 4" +

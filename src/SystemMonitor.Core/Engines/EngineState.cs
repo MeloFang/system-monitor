@@ -13,18 +13,8 @@ public sealed class EngineState
     public string? StrataQuant { get; set; }
     public double? VramBaseline { get; set; }
 
-    /// <summary>
-    /// MTP 投机解码档位（每步草稿数）。三态，null 与 0 语义不同：
-    /// <list type="bullet">
-    /// <item><c>null</c>（默认）：启动时不传 <c>--mtp</c>，让引擎读 <c>strata calibrate</c>
-    ///   写下的校准文件自行决定。这是 2026-12-21 之前的行为，保留为默认。</item>
-    /// <item><c>0</c>：显式传 <c>--mtp 0</c>，强制关闭。</item>
-    /// <item><c>N&gt;0</c>：显式传 <c>--mtp N</c>，强制该档位。</item>
-    /// </list>
-    /// 为什么要有这个字段：r56 之前 <c>LaunchStrata</c> 把 <c>--mtp 1</c> 硬编码在参数里，
-    /// 命令行优先于校准文件，导致 calibrate 选出的 <c>mtp=0</c> 永远被静默覆盖。
-    /// </summary>
-    public int? MtpDrafts { get; set; }
+    // r58 删除了 MtpDrafts 字段：--mtp 与 --kv 已固定为实测最优解（MTP 1 / KV q4），不再可配。
+    // 旧 engine-state.json 里的 "MtpDrafts": null 会被 JsonSerializer 当作未知键忽略，无需迁移。
 
     public static EngineState Load(string path)
     {
