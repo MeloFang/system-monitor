@@ -74,6 +74,15 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
   - **包：`release-r57/SystemMonitor.exe`**（自包含单文件 **155,174,085 B**，SHA256 `9B2BC1BFE4B2EAFBD4066DFF1A60A67B71FFB41339D01E6D251D45C9A66F3D21`）。运行 PID 33420，启动日志正常、无新 crash 文件。桌面 `SystemMonitor.exe.lnk` 已改指 r57（这次 **ANSI×2 + UTF16×5 = 7 处**；发现 r55→r56 当时只换了 ANSI，UTF-16 段还停在 r55，本次一并补齐，备份 `.bak_r56`）。
   - **教训**：`.lnk` 改指必须 ANSI 与 UTF-16 两段都查（v55 那次漏了 UTF-16，指向其实是旧包）；WPF 里带名字的颜色当资源用之前，先确认 `App.xaml` 里真有这个 `x:Key`——内置色一律用 `Brushes.*`。
 
+- **2026-12-21 r58：启动参数钉死为最优解 KV q4 + MTP 1，撤掉面板调参控件**（commit `6ac53c8`）。
+  - **背景**：r56/r57 把 MTP 做成面板可调（跟随校准/关闭/1/2/4），但 12-21 同提示词 600 tok 六轮实测 `mtp 1` 比校准选出的 `mtp 0` 快约 8%（59.6 vs 55.0 tok/s）；且主人明确「不要做成可调控件，就用当前最优解，怕后面调错」。回退可配设计，改代码内常量。
+  - **KV q8 → q4 实测收益**（同提示词 600 tok、六轮）：decode 60.9→**76.5 tok/s**（+25.6%）、专家命中 70.9%→**85.5%**（+14.6pt）、上卡专家 2120→3618/10496、KV 占用 5440→**2880 MB**（省 2.5GB）。
+  - **改动**：`EngineControlService` 的 `DefaultKv` q8→q4、新增 `const MtpDrafts = 1`、`LaunchStrata` 去参改读常量；`EngineState` 删 `MtpDrafts` 字段（旧 json 该键按未知键忽略）；`EngineStartup` 删 `MtpArg`；`EngineView.xaml` 分段控件换成只读文案「启动参数固定：512K ctx · KV q4 · MTP 1 · 4 线程」；`EngineView.xaml.cs` 删 `RefreshMtpTabs` / `MtpBtn_Click`（r57 的 `Brushes.Transparent` 修复随控件一并移除）；单测移除 6 条 `MtpArg` 用例，回归 **48/48**。
+  - 验证：build 0 error；test 48 passed；`SYSMON_SHOT` 四视图跑通、引擎页正常渲染（r56 崩过的页面）无未处理异常；引擎实测 `settings: kv q4 / mtp 1`。
+  - **包：`release-r58/SystemMonitor.exe`**（自包含单文件 **155,173,573 B**，SHA256 `991B38E80A2D1F389B854C839778CB473F737B63E994002420CB1D8497F514D3`）。
+  - **收尾补记（2026-12-21 22:27）**：r58 出包当时桌面 `.lnk` 只换了 ANSI×2，**UTF-16×5 仍停在 r57**（同一坑第二次复发）；已补齐为 ANSI×2 + UTF16×5 全指 r58，残留 r55/r56/r57 均为 0，文件大小 2370 字节不变。**以后改 `.lnk` 一律做版本全量核对，不要只做单编码替换。**
+  - **Git**：`f783734`(r56)、`2ab0864`(r57)、`6ac53c8`(r58) 三个提交于 22:27 一并推送到 `origin/main`。
+
 ## 怎么接手
 
 1. 读 PRODUCT.md / AGENTS.md / GLOSSARY.md / PLAN.md。
