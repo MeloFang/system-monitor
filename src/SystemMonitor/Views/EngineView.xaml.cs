@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SystemMonitor.Core.Diagnostics;
 using SystemMonitor.Core.Engines;
 using SystemMonitor.Services;
 
@@ -19,8 +20,18 @@ public partial class EngineView : UserControl
         Loaded += async (_, _) =>
         {
             Hub.Tick += Refresh;
-            await RefreshListsAsync();
-            Refresh();
+            // 首次加载的刷新必须自己兜住异常：这里抛出去会走 DispatcherUnhandledException
+            // 全局弹窗「程序出现未处理的错误」，一次资源键打错就整页不可用。
+            try
+            {
+                await RefreshListsAsync();
+                Refresh();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("引擎页初始化刷新失败", ex);
+                Hub.Toast("引擎页加载失败：" + ex.Message, "warn", null);
+            }
             UiAnim.Enter(this);
         };
         Unloaded += (_, _) => Hub.Tick -= Refresh;
@@ -72,14 +83,17 @@ public partial class EngineView : UserControl
         var on = (Brush)FindResource("Strata");
         var onBg = (Brush)FindResource("StrataSoft");
         var off = (Brush)FindResource("Faint");
-        var offBg = (Brush)FindResource("Transparent");
+        // 未选中态就是"无底色"：直接用 Brushes.Transparent。
+        // 千万别 FindResource("Transparent") —— Transparent 是 WPF 内置颜色名而不是资源键，
+        // 键不存在会抛 ResourceReferenceKeyNotFoundException，把整个 UI 线程带崩。
+        var offBg = Brushes.Transparent;
 
         void Paint(Button b, bool active)
         {
             if (b is null) return;
             b.Foreground = active ? on : off;
             b.Background = active ? onBg : offBg;
-            b.BorderBrush = active ? on : (Brush)FindResource("Transparent");
+            b.BorderBrush = active ? on : Brushes.Transparent;
         }
 
         Paint(MtpAutoBtn, cur is null);

@@ -66,6 +66,14 @@ Windows 桌面 exe（WPF，管理员，单实例，托盘）：**硬件监控 + 
 - **2026-12-18 r49 已打包**：`release-r49/SystemMonitor.exe`（自包含单文件 **155,164,357 B**，SHA256 `B52C5B03BD17DBD0A806B83BC46E66244B7924218738F91C963B8162498135A8`）。桌面 `SystemMonitor.exe.lnk` 已指向 r49。发布前确认无 SystemMonitor 进程占用（r44 坏包教训），产物试启动 12s 存活、日志正常、无新 crash 文件。
 - 待主人：r48 未单独打包（其改动已包含在 r49 里）。
 
+- **2026-12-21 r57：修引擎页 `Transparent` 资源键崩溃**。现象：进引擎页弹「程序出现未处理的错误，已被记录 / 未找到"Transparent"资源」，日志两条 `ERROR 未处理的 UI 线程异常`（`ResourceReferenceKeyNotFoundException` → 紧接着 `InvalidCastException` @ `EngineView.xaml.cs:75`）。
+  - **根因**：`RefreshMtpTabs()` 里 `FindResource("Transparent")`。`Transparent` 是 WPF **内置颜色名/`Brushes.Transparent`**，不是资源键；`FindResource` 查整个资源字典找不到就抛 `ResourceReferenceKeyNotFoundException`。设计上未选中态本来就没底色（`SegTab` 样式默认 `Background=Transparent`），根本不需要去查资源。
+  - **改动**：① `EngineView.xaml.cs` 的 `offBg` 与 `b.BorderBrush` 改用 `Brushes.Transparent`（`GlobalUsings.cs` 已有 `global using Brushes`），并加注释锁住这个坑；② `Loaded` 首次 `RefreshListsAsync()/Refresh()` 外面包 try/catch，出错只记日志 + toast，不再走全局「未处理错误」弹窗把整页打死；补 `using SystemMonitor.Core.Diagnostics;`。
+  - **顺手全量校验**：脚本扫了全部 `.xaml` 的 `x:Key`（83 个）与全部 `.cs` 的 `FindResource("…")`，**除这两处外无其它找不到键的调用**。
+  - 验证：编译 0 错误；`SYSMON_SHOT` 截图模式跑完 home/monitor/engine/x99 × 窄/宽/长三档共 16 张**无一异常中断**，`engine.png` 里 MTP 五个档位渲染正常（「跟随校准」Strata 高亮，其余 Faint 无底色）。
+  - **包：`release-r57/SystemMonitor.exe`**（自包含单文件 **155,174,085 B**，SHA256 `9B2BC1BFE4B2EAFBD4066DFF1A60A67B71FFB41339D01E6D251D45C9A66F3D21`）。运行 PID 33420，启动日志正常、无新 crash 文件。桌面 `SystemMonitor.exe.lnk` 已改指 r57（这次 **ANSI×2 + UTF16×5 = 7 处**；发现 r55→r56 当时只换了 ANSI，UTF-16 段还停在 r55，本次一并补齐，备份 `.bak_r56`）。
+  - **教训**：`.lnk` 改指必须 ANSI 与 UTF-16 两段都查（v55 那次漏了 UTF-16，指向其实是旧包）；WPF 里带名字的颜色当资源用之前，先确认 `App.xaml` 里真有这个 `x:Key`——内置色一律用 `Brushes.*`。
+
 ## 怎么接手
 
 1. 读 PRODUCT.md / AGENTS.md / GLOSSARY.md / PLAN.md。
