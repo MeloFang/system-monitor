@@ -56,7 +56,56 @@ public partial class EngineView : UserControl
                          || string.Equals(m.Label, saved, StringComparison.OrdinalIgnoreCase))
                      ?? _strataModels.LastOrDefault();   // 默认选最新落的模型
         StrataModelList.SelectedItem = picked;
+        RefreshMtpTabs();
         return Task.CompletedTask;
+    }
+
+    // ---------- MTP 档位 ----------
+
+    /// <summary>
+    /// 把 <see cref="EngineState.MtpDrafts"/> 刷到分段控件上：选中项用 Strata 强调色，其余走 Faint。
+    /// null 与 0 必须区分显示 —— null 是「跟随校准」，0 是「强制关闭」。
+    /// </summary>
+    private void RefreshMtpTabs()
+    {
+        var cur = Hub.Engines.State.MtpDrafts;
+        var on = (Brush)FindResource("Strata");
+        var onBg = (Brush)FindResource("StrataSoft");
+        var off = (Brush)FindResource("Faint");
+        var offBg = (Brush)FindResource("Transparent");
+
+        void Paint(Button b, bool active)
+        {
+            if (b is null) return;
+            b.Foreground = active ? on : off;
+            b.Background = active ? onBg : offBg;
+            b.BorderBrush = active ? on : (Brush)FindResource("Transparent");
+        }
+
+        Paint(MtpAutoBtn, cur is null);
+        Paint(MtpOffBtn, cur == 0);
+        Paint(Mtp1Btn, cur == 1);
+        Paint(Mtp2Btn, cur == 2);
+        Paint(Mtp4Btn, cur == 4);
+
+        if (MtpHint is null) return;
+        MtpHint.Text = cur is null
+            ? "不传 --mtp，由 strata calibrate 的产出决定（当前校准文件里是 mtp 0）。"
+            : cur == 0
+                ? "强制关闭 MTP。显存最省、deterministic 最好，但 decode 会慢一截。"
+                : $"强制 --mtp {cur}：每步投 {cur} 个草稿。档位越高越吃显存，接受率低时反而更慢。";
+    }
+
+    private void MtpBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag }) return;
+        Hub.Engines.State.MtpDrafts = tag switch
+        {
+            "auto" => null,
+            _ => int.TryParse(tag, out var n) ? n : null,
+        };
+        Hub.Engines.State.Save(Hub.Engines.StatePath);
+        RefreshMtpTabs();
     }
 
     private StrataModelInfo? SelectedStrataModel => StrataModelList.SelectedItem as StrataModelInfo;

@@ -50,6 +50,9 @@ public sealed class EngineControlService : IDisposable
     private string? _model;
 
     public EngineState State { get; private set; }
+
+    /// <summary>engine-state.json 的位置。UI 改完 <see cref="State"/> 的字段后自己存盘用。</summary>
+    public string StatePath => _statePath;
     public bool IsBusy { get; private set; }
     public string? BusyText { get; private set; }
     public string? LastError { get; private set; }
@@ -223,7 +226,7 @@ public sealed class EngineControlService : IDisposable
                 _cts.Token.ThrowIfCancellationRequested();
                 BusyText = $"等待 {EngineInfo.DisplayName} 就绪（早退重试 {attempt}/{EarlyExitRetryLimit}）…";
                 Changed?.Invoke();
-                var child = LaunchStrata(gguf, mtpAttempted);
+                var child = LaunchStrata(gguf, mtpAttempted, State.MtpDrafts);
                 _child = child; _since = DateTime.Now;
                 ready = await WaitReadyAsync(240, child);
                 if (_cts.IsCancellationRequested) throw new OperationCanceledException(_cts.Token);
@@ -491,10 +494,19 @@ public sealed class EngineControlService : IDisposable
     }
 
     /// <summary>按 12-18 实测最优点拼参数起 RustingStrata serve。</summary>
-    private static EngineProcess LaunchStrata(string gguf, bool withMtp)
+    /// <param name="withMtp">
+    /// 本次尝试是否需要带 MTP。为 false 时不写任何 <c>--mtp</c>。
+    /// </param>
+    /// <param name="mtpDrafts">
+    /// 显式档位：<c>null</c> = 不传该 flag（交给校准文件决定）；<c>0</c> = <c>--mtp 0</c> 强制关；
+    /// <c>N&gt;0</c> = <c>--mtp N</c>。仅在 <paramref name="withMtp"/> 为 true 时生效。
+    /// </param>
+    private static EngineProcess LaunchStrata(string gguf, bool withMtp, int? mtpDrafts)
     {
+        // --mtp 是可选值参数：裸 --mtp 等价于 --mtp 1。这里统一写成带值的形态，避免歧义。
+        var mtpArg = EngineStartup.MtpArg(withMtp, mtpDrafts);
         var args = $"serve --gpu --model \"{gguf}\" --ctx {DefaultCtx} --kv {DefaultKv}" +
-                   (withMtp ? " --mtp 1" : "") +
+                   mtpArg +
                    " --threads 4" +
                    $" --addr {EngineInfo.ListenAddr}" +
                    $" --alias \"{StrataModelNaming.StripShardSuffix(Path.GetFileNameWithoutExtension(gguf))}\"" +
